@@ -17,8 +17,10 @@ use App\Repositories\ProgramRepository;
 use App\Repositories\RehearsalRepository;
 use App\Repositories\ScheduleTemplateRepository;
 use App\Repositories\UsageStatsRepository;
+use App\Repositories\MemeRepository;
 use App\Repositories\UserRepository;
 use App\Services\AttendanceDiscipline;
+use App\Services\MemeService;
 use App\Services\AttendanceMessageFactory;
 use App\Services\AttendanceService;
 use App\Services\ConsecutiveUnexcusedRecalculator;
@@ -31,7 +33,9 @@ use App\Services\PaymentTexts;
 use App\Services\PaymentReminderTextService;
 use App\Repositories\BlockEventRepository;
 use App\Services\ScheduleGenerator;
+use App\Telegram\NutgramMemeMediaOutbound;
 use App\Telegram\NutgramOutbound;
+use App\Telegram\SilentMemeMediaOutbound;
 use App\Telegram\TelegramOutbound;
 use App\Text\TextRepository;
 use SergiX44\Nutgram\Nutgram;
@@ -86,9 +90,11 @@ final class CronJobRunner
         $blockEvents = new BlockEventRepository($pdo);
         $blocks = new MemberBlockService($users, $blockEvents);
         $recalculator = new ConsecutiveUnexcusedRecalculator($marks, $users);
-        $discipline = new AttendanceDiscipline($users, $texts, $recipients, $outbound, $blocks);
+        $memeRepo = new MemeRepository($pdo);
+        $memes = new MemeService($memeRepo, new NutgramMemeMediaOutbound($bot), $outbound);
+        $discipline = new AttendanceDiscipline($users, $texts, $recipients, $outbound, $blocks, $memes);
         $streakAwards = new \App\Repositories\UserStreakAwardRepository($pdo);
-        $streak = new \App\Services\AttendanceStreakService($marks, $users, $streakAwards, $texts, $recipients, $outbound);
+        $streak = new \App\Services\AttendanceStreakService($marks, $users, $streakAwards, $texts, $recipients, $outbound, $memes);
         $settings = new BotSettingsRepository($pdo);
         $achievements = new \App\Services\AchievementService(
             new \App\Repositories\UserAchievementRepository($pdo),
@@ -134,6 +140,7 @@ final class CronJobRunner
             $attendance,
             $texts,
             $outbound,
+            $memes,
         ))->runIfDue($config);
 
         $settings = new BotSettingsRepository($pdo);
@@ -149,6 +156,7 @@ final class CronJobRunner
             $texts,
             $reminderTexts,
             $outbound,
+            $memes,
         ))->runIfDue($config);
 
         $result['payment_reminder_2'] = (new PaymentReminderSecondJob(
@@ -160,6 +168,7 @@ final class CronJobRunner
             $paymentTexts,
             $reminderTexts,
             $outbound,
+            $memes,
         ))->runIfDue($config);
 
         $result['program_archive'] = (new ProgramArchiveJob(new ProgramRepository($pdo)))->run($config);
@@ -219,9 +228,11 @@ final class CronJobRunner
         $blockEvents = new BlockEventRepository($pdo);
         $blocks = new MemberBlockService($users, $blockEvents);
         $recalculator = new ConsecutiveUnexcusedRecalculator($marks, $users);
-        $discipline = new AttendanceDiscipline($users, $texts, $recipients, $outbound, $blocks);
+        $memeRepo = new MemeRepository($pdo);
+        $memes = new MemeService($memeRepo, new SilentMemeMediaOutbound(), $outbound);
+        $discipline = new AttendanceDiscipline($users, $texts, $recipients, $outbound, $blocks, $memes);
         $streakAwards = new \App\Repositories\UserStreakAwardRepository($pdo);
-        $streak = new \App\Services\AttendanceStreakService($marks, $users, $streakAwards, $texts, $recipients, $outbound);
+        $streak = new \App\Services\AttendanceStreakService($marks, $users, $streakAwards, $texts, $recipients, $outbound, $memes);
         $settings = new BotSettingsRepository($pdo);
         $achievements = new \App\Services\AchievementService(
             new \App\Repositories\UserAchievementRepository($pdo),
@@ -266,6 +277,7 @@ final class CronJobRunner
                 $attendance,
                 $texts,
                 $outbound,
+                $memes,
             ))->runIfDue($config),
         ];
     }

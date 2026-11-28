@@ -92,6 +92,7 @@ final class AttendanceService
 
         return new AttendanceMarkResult(
             $disciplineSent ? null : $streakResult->appendLine,
+            $disciplineSent ? null : $streakResult->appendMemeSituation,
         );
     }
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Domain\MemeSituation;
 use App\Domain\StreakMilestones;
 use App\Domain\UserRole;
 use App\Repositories\AttendanceMarkRepository;
@@ -21,6 +22,7 @@ final class AttendanceStreakService
         private readonly TextRepository $texts,
         private readonly NotificationRecipientResolver $recipients,
         private readonly TelegramOutbound $outbound,
+        private readonly ?MemeService $memes = null,
     ) {
     }
 
@@ -94,10 +96,13 @@ final class AttendanceStreakService
             return AttendanceMarkResult::empty();
         }
 
-        return new AttendanceMarkResult($this->texts->get('streak.broken', [
-            'n' => (string) $current,
-            'best' => (string) $best,
-        ]));
+        return new AttendanceMarkResult(
+            $this->texts->get('streak.broken', [
+                'n' => (string) $current,
+                'best' => (string) $best,
+            ]),
+            MemeSituation::STREAK_BROKEN,
+        );
     }
 
     /**
@@ -172,11 +177,16 @@ final class AttendanceStreakService
 
             $badge = $this->texts->get(StreakMilestones::badgeKey($milestone));
             $title = $this->texts->get(StreakMilestones::textKey($milestone));
-            $this->outbound->sendMessage($telegramId, $this->texts->get('streak.milestone_congrats', [
+            $congrats = $this->texts->get('streak.milestone_congrats', [
                 'badge' => $badge,
                 'title' => $title,
                 'n' => (string) $milestone,
-            ]));
+            ]);
+            if ($this->memes !== null) {
+                $this->memes->sendWithText($telegramId, MemeSituation::STREAK_MILESTONE, $congrats);
+            } else {
+                $this->outbound->sendMessage($telegramId, $congrats);
+            }
 
             $adminChat = $this->recipients->resolveOperationalChatId();
             if ($adminChat !== null) {

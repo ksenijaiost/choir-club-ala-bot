@@ -29,6 +29,7 @@ final class MenuActionDispatcher
         ?AdminChatDeps $adminChat,
         ?BroadcastDeps $broadcast,
         ?ProgramDeps $programDeps,
+        ?MemeDeps $memeDeps,
         array $user,
         string $text,
     ): bool {
@@ -175,6 +176,17 @@ final class MenuActionDispatcher
 
         if ($text === $texts->get('menu.broadcasts_list') && $broadcast !== null) {
             BroadcastAdminHandler::openList($bot, $broadcast, $access, $user, false);
+
+            return true;
+        }
+
+        if ($text === $texts->get('menu.memes') && $memeDeps !== null) {
+            if (!$access->canManageBroadcasts($user)) {
+                SafeTelegram::sendMessage($bot, $memeDeps->texts->get('memes.forbidden'));
+
+                return true;
+            }
+            MemeAdminHandler::openHome($bot, $memeDeps, $user);
 
             return true;
         }

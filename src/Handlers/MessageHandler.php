@@ -32,8 +32,9 @@ final class MessageHandler
         ?BroadcastDeps $broadcast = null,
         ?ProgramDeps $programDeps = null,
         ?ErrorReportService $errorReports = null,
+        ?MemeDeps $memeDeps = null,
     ): void {
-        $bot->onMessage(function (Nutgram $bot) use ($texts, $users, $access, $schedule, $attendance, $payments, $materials, $adminHistory, $adminChat, $broadcast, $programDeps, $errorReports): void {
+        $bot->onMessage(function (Nutgram $bot) use ($texts, $users, $access, $schedule, $attendance, $payments, $materials, $adminHistory, $adminChat, $broadcast, $programDeps, $errorReports, $memeDeps): void {
             if ($bot->message()?->text === null) {
                 return;
             }
@@ -104,7 +105,7 @@ final class MessageHandler
 
             if ($status === UserStatus::ACTIVE) {
                 if (in_array($text, MenuKeyboard::allMenuLabels($texts), true)) {
-                    self::clearActiveFlows($telegramId, $schedule, $attendance, $materials, $payments, $broadcast);
+                    self::clearActiveFlows($telegramId, $schedule, $attendance, $materials, $payments, $broadcast, $memeDeps);
                     MenuActionDispatcher::dispatchMenuByLabel(
                         $bot,
                         $texts,
@@ -118,10 +119,15 @@ final class MessageHandler
                         $adminChat,
                         $broadcast,
                         $programDeps,
+                        $memeDeps,
                         $user,
                         $text,
                     );
 
+                    return;
+                }
+
+                if ($memeDeps !== null && MemeAdminHandler::handleFlowMessage($bot, $memeDeps, $telegramId, $text)) {
                     return;
                 }
 
@@ -258,6 +264,7 @@ final class MessageHandler
         ?MaterialsDeps $materials,
         ?PaymentDeps $payments = null,
         ?BroadcastDeps $broadcast = null,
+        ?MemeDeps $memeDeps = null,
     ): void {
         if ($telegramId === null) {
             return;
@@ -273,6 +280,9 @@ final class MessageHandler
         }
         if ($broadcast !== null) {
             $broadcast->flows->clear($telegramId);
+        }
+        if ($memeDeps !== null) {
+            $memeDeps->flows->clear($telegramId);
         }
     }
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Domain\MemeSituation;
 use App\Domain\UserRole;
 use App\Repositories\UserRepository;
 use App\Telegram\TelegramOutbound;
@@ -17,6 +18,7 @@ final class AttendanceDiscipline
         private readonly NotificationRecipientResolver $recipients,
         private readonly TelegramOutbound $outbound,
         private readonly MemberBlockService $blocks,
+        private readonly ?MemeService $memes = null,
     ) {
     }
 
@@ -35,7 +37,7 @@ final class AttendanceDiscipline
         $sent = false;
 
         if ($count === 3) {
-            $this->sendWithOptionalAppend($telegramId, $this->texts->get('discipline.third_strike'), $streakAppend);
+            $this->sendDiscipline($telegramId, MemeSituation::THIRD_STRIKE, $this->texts->get('discipline.third_strike'), $streakAppend);
             $sent = true;
         }
 
@@ -45,10 +47,7 @@ final class AttendanceDiscipline
             $part = $partCode !== '' ? $this->texts->get('parts.' . $partCode) : '—';
 
             $expelled = $this->texts->get('discipline.expelled');
-            if ($streakAppend !== null && $streakAppend !== '') {
-                $expelled .= "\n" . $streakAppend;
-            }
-            $this->outbound->sendMessage($telegramId, $expelled);
+            $this->sendDiscipline($telegramId, MemeSituation::EXPELLED, $expelled, $streakAppend);
 
             $conductorTg = $this->recipients->resolveTelegramId();
             if ($conductorTg !== null) {
@@ -82,11 +81,18 @@ final class AttendanceDiscipline
         return $role === UserRole::OWNER;
     }
 
-    private function sendWithOptionalAppend(int $telegramId, string $text, ?string $append): void
+    private function sendDiscipline(int $telegramId, string $situation, string $text, ?string $append): void
     {
         if ($append !== null && $append !== '') {
             $text .= "\n" . $append;
         }
+
+        if ($this->memes !== null) {
+            $this->memes->sendWithText($telegramId, $situation, $text);
+
+            return;
+        }
+
         $this->outbound->sendMessage($telegramId, $text);
     }
 }

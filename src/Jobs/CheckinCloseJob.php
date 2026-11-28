@@ -14,6 +14,7 @@ use App\Repositories\JobDeliveryRepository;
 use App\Repositories\RehearsalRepository;
 use App\Repositories\UserRepository;
 use App\Services\AttendanceService;
+use App\Services\MemeService;
 use App\Services\ScheduleTime;
 use App\Telegram\TelegramOutbound;
 use App\Text\TextRepository;
@@ -30,6 +31,7 @@ final class CheckinCloseJob
         private readonly AttendanceService $attendance,
         private readonly TextRepository $texts,
         private readonly TelegramOutbound $outbound,
+        private readonly ?MemeService $memes = null,
     ) {
     }
 
@@ -77,7 +79,12 @@ final class CheckinCloseJob
 
                 $result = $this->attendance->recordUnexcused($user, $rehearsalId, AttendanceSource::SYSTEM);
                 if ($result->appendLine !== null) {
-                    $this->outbound->sendMessage((int) $user['telegram_id'], $result->appendLine);
+                    $chatId = (int) $user['telegram_id'];
+                    if ($this->memes !== null && $result->appendMemeSituation !== null) {
+                        $this->memes->sendWithText($chatId, $result->appendMemeSituation, $result->appendLine);
+                    } else {
+                        $this->outbound->sendMessage($chatId, $result->appendLine);
+                    }
                 }
                 $marksCreated++;
             }

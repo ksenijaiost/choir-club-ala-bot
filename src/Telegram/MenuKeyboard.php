@@ -87,6 +87,7 @@ final class MenuKeyboard
             ];
             $rows[] = [
                 $texts->get('menu.broadcasts_list'),
+                $texts->get('menu.memes'),
             ];
         }
 
@@ -167,6 +168,7 @@ final class MenuKeyboard
             $texts->get('menu.broadcast'),
             $texts->get('menu.broadcasts_list'),
             $texts->get('menu.programs'),
+            $texts->get('menu.memes'),
         ];
     }
 }

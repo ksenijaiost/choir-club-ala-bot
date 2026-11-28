@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Handlers;
 
+use App\Domain\MemeSituation;
 use App\Domain\StreakMilestones;
 use App\Repositories\UserRepository;
 use App\Services\AccessControl;
@@ -187,7 +188,23 @@ final class AboutBotHandler
             'wrapped_about_admin' => $texts->get('wrapped.about_admin', [
                 'btn_season_wrapped' => $texts->get('wrapped.season_button'),
             ]),
+            'memes_about_admin' => $texts->get('memes.about_admin', [
+                'btn_memes' => $texts->get('menu.memes'),
+                'cmd_memes' => $texts->get('commands.memes'),
+                'meme_situations_list' => self::formatMemeSituationsList($texts),
+            ]),
+            'btn_memes' => $texts->get('menu.memes'),
         ];
+    }
+
+    public static function formatMemeSituationsList(TextRepository $texts): string
+    {
+        $lines = [];
+        foreach (MemeSituation::all() as $code) {
+            $lines[] = $texts->get('memes.situations.' . $code);
+        }
+
+        return implode("\n", $lines);
     }
 
     public static function formatStreakMilestonesList(TextRepository $texts): string
