@@ -10,6 +10,8 @@ use App\Repositories\BotSettingsRepository;
 use App\Repositories\JobDeliveryRepository;
 use App\Repositories\PaymentRecordRepository;
 use App\Repositories\UserRepository;
+use App\Domain\MemeSituation;
+use App\Services\MemeService;
 use App\Services\PaymentPeriod;
 use App\Services\PaymentReminderTextService;
 use App\Telegram\TelegramOutbound;
@@ -27,6 +29,7 @@ final class PaymentReminderFirstJob
         private readonly TextRepository $texts,
         private readonly PaymentReminderTextService $reminderTexts,
         private readonly TelegramOutbound $outbound,
+        private readonly ?MemeService $memes = null,
     ) {
     }
 
@@ -76,7 +79,12 @@ final class PaymentReminderFirstJob
                 continue;
             }
 
-            $this->outbound->sendMessage((int) $user['telegram_id'], $message, $keyboard);
+            $chatId = (int) $user['telegram_id'];
+            if ($this->memes !== null) {
+                $this->memes->sendWithText($chatId, MemeSituation::PAYMENT_REMINDER, $message, $keyboard);
+            } else {
+                $this->outbound->sendMessage($chatId, $message, $keyboard);
+            }
             $sent++;
         }
 

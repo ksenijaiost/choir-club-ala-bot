@@ -14,6 +14,7 @@ use App\Repositories\CheckInSessionRepository;
 use App\Repositories\BlockEventRepository;
 use App\Repositories\BotSettingsRepository;
 use App\Repositories\MaterialRepository;
+use App\Repositories\MemeRepository;
 use App\Repositories\PaymentRecordRepository;
 use App\Repositories\ProgramRepository;
 use App\Repositories\ErrorReportRepository;
@@ -47,6 +48,7 @@ use App\Services\BroadcastDeliveryService;
 use App\Services\BroadcastKeyboardBuilder;
 use App\Services\BroadcastStatusPresenter;
 use App\Services\MaterialNotificationService;
+use App\Services\MemeService;
 use App\Services\MaterialsService;
 use App\Services\SongDeliveryService;
 use App\Services\MemberBlockService;
@@ -59,6 +61,7 @@ use App\Services\ScheduleBroadcastService;
 use App\Services\ScheduleGenerator;
 use App\Services\SchedulePresenter;
 use App\Telegram\InteractiveMenuService;
+use App\Telegram\NutgramMemeMediaOutbound;
 use App\Telegram\NutgramOutbound;
 use App\Text\TextRepository;
 use SergiX44\Nutgram\Nutgram;
@@ -124,11 +127,15 @@ final class HandlerRegistry
 
         $marks = new AttendanceMarkRepository($pdo);
         $outbound = new NutgramOutbound($bot);
+        $memeRepo = new MemeRepository($pdo);
+        $memeMedia = new NutgramMemeMediaOutbound($bot);
+        $memes = new MemeService($memeRepo, $memeMedia, $outbound);
+        $memeDeps = new MemeDeps($config, $users, $flows, $memeRepo, $texts, $interactiveMenus, $memes);
         $recipients = new NotificationRecipientResolver($config, $users);
         $recalculator = new ConsecutiveUnexcusedRecalculator($marks, $users);
-        $discipline = new AttendanceDiscipline($users, $texts, $recipients, $outbound, $blockService);
+        $discipline = new AttendanceDiscipline($users, $texts, $recipients, $outbound, $blockService, $memes);
         $streakAwards = new \App\Repositories\UserStreakAwardRepository($pdo);
-        $streak = new \App\Services\AttendanceStreakService($marks, $users, $streakAwards, $texts, $recipients, $outbound);
+        $streak = new \App\Services\AttendanceStreakService($marks, $users, $streakAwards, $texts, $recipients, $outbound, $memes);
         $programRepo = new ProgramRepository($pdo);
         $payments = new PaymentRecordRepository($pdo);
         $achievements = new \App\Services\AchievementService(
@@ -296,6 +303,7 @@ final class HandlerRegistry
             $achievements,
             $partBattle,
             $wrapped,
+            $memes,
         );
 
         CallbackQueryHandler::register(
@@ -317,8 +325,11 @@ final class HandlerRegistry
             $interactiveMenus,
             $errorReports,
             $statsPresenter,
+            $memeDeps,
         );
-        MaterialsAdminChatHandler::register($bot, $texts, $access, $materials, $programDeps, $broadcast);
+        MaterialsAdminChatHandler::register($bot, $texts, $access, $materials, $programDeps, $broadcast, $memeDeps);
+        MemeMessageHandler::register($bot, $memeDeps, $access);
+        MemeCommandHandler::register($bot, $memeDeps, $access, $users);
         AdminChatCommandHandler::register($bot, $texts, $access, $users, $songRepo, $materialRepo, $materials, $programRepo, $programDelivery);
         ErrorReportHandler::register($bot, $texts, $users, $access, $flows, $errorReports);
         StartHandler::register($bot, $texts, $users, $access, $interactiveMenus);
@@ -341,8 +352,9 @@ final class HandlerRegistry
             $adminChat,
             $broadcast,
             $programDeps,
+            $memeDeps,
         );
         ProgramCommandHandler::register($bot, $programDeps, $access, $users);
-        MessageHandler::register($bot, $texts, $users, $access, $schedule, $attendance, $paymentDeps, $materials, $adminHistory, $adminChat, $broadcast, $programDeps, $errorReports);
+        MessageHandler::register($bot, $texts, $users, $access, $schedule, $attendance, $paymentDeps, $materials, $adminHistory, $adminChat, $broadcast, $programDeps, $errorReports, $memeDeps);
     }
 }

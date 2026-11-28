@@ -53,6 +53,7 @@ final class RoleMenuKeyboardTest extends TestCase
                     $texts->get('menu.broadcast'),
                     $texts->get('menu.programs'),
                     $texts->get('menu.broadcasts_list'),
+                    $texts->get('menu.memes'),
                 ],
             ],
             'conductor' => [
@@ -74,6 +75,7 @@ final class RoleMenuKeyboardTest extends TestCase
                     $texts->get('menu.broadcast'),
                     $texts->get('menu.programs'),
                     $texts->get('menu.broadcasts_list'),
+                    $texts->get('menu.memes'),
                 ],
             ],
             'owner' => [
@@ -99,6 +101,7 @@ final class RoleMenuKeyboardTest extends TestCase
                     $texts->get('menu.broadcast'),
                     $texts->get('menu.programs'),
                     $texts->get('menu.broadcasts_list'),
+                    $texts->get('menu.memes'),
                 ],
             ],
         ];

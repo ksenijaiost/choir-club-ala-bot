@@ -8,6 +8,7 @@ final class AttendanceMarkResult
 {
     public function __construct(
         public readonly ?string $appendLine = null,
+        public readonly ?string $appendMemeSituation = null,
     ) {
     }
 

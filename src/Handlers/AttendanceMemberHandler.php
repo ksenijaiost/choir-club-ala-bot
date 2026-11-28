@@ -9,6 +9,7 @@ use App\Domain\AttendanceMark;
 use App\Domain\AttendanceSource;
 use App\Domain\UserRole;
 use App\Services\AttendanceMarkResult;
+use App\Services\MemeReplyHelper;
 use App\Services\ScheduleTime;
 use App\Telegram\CallbackUi;
 use App\Telegram\MenuReplyHelper;
@@ -180,7 +181,15 @@ final class AttendanceMemberHandler
             if ($unexcusedResult->appendLine !== null) {
                 $thanks .= "\n" . $unexcusedResult->appendLine;
             }
-            MenuReplyHelper::sendWithMenu($bot, $deps->texts, $user, $thanks);
+            MemeReplyHelper::sendWithOptionalMemeAndMenu(
+                $bot,
+                $deps->texts,
+                $deps->memes,
+                $unexcusedResult->appendMemeSituation,
+                $user,
+                (int) $user['telegram_id'],
+                $thanks,
+            );
         }
     }
 

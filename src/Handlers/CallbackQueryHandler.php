@@ -50,8 +50,9 @@ final class CallbackQueryHandler
         InteractiveMenuService $interactiveMenus,
         ErrorReportService $errorReports,
         StatsPresenter $statsPresenter,
+        ?MemeDeps $memeDeps = null,
     ): void {
-        $bot->onCallbackQuery(function (Nutgram $bot) use ($texts, $config, $users, $registrations, $access, $blocks, $schedule, $attendance, $payments, $materials, $adminHistory, $adminChat, $broadcast, $programDeps, $interactiveMenus, $errorReports, $statsPresenter): void {
+        $bot->onCallbackQuery(function (Nutgram $bot) use ($texts, $config, $users, $registrations, $access, $blocks, $schedule, $attendance, $payments, $materials, $adminHistory, $adminChat, $broadcast, $programDeps, $interactiveMenus, $errorReports, $statsPresenter, $memeDeps): void {
             $callback = $bot->callbackQuery();
             if ($callback === null) {
                 return;
@@ -149,6 +150,17 @@ final class CallbackQueryHandler
                 }
 
                 return;
+            }
+
+            if (str_starts_with($data, 'mem:') && $memeDeps !== null) {
+                $actorRow = $users->findByTelegramId($actorTelegramId);
+                if ($actorRow === null) {
+                    return;
+                }
+
+                if (MemeAdminHandler::handleCallback($bot, $memeDeps, $access, $actorRow, $data)) {
+                    return;
+                }
             }
 
             if (str_starts_with($data, 'bc:') && $broadcast !== null) {

@@ -21,8 +21,9 @@ final class MaterialsAdminChatHandler
         MaterialsDeps $deps,
         ?ProgramDeps $programDeps = null,
         ?BroadcastDeps $broadcastDeps = null,
+        ?MemeDeps $memeDeps = null,
     ): void {
-        $bot->onMessage(function (Nutgram $bot) use ($access, $deps, $programDeps, $broadcastDeps): void {
+        $bot->onMessage(function (Nutgram $bot) use ($access, $deps, $programDeps, $broadcastDeps, $memeDeps): void {
             $chat = $bot->chat();
             if ($chat === null || !$access->isAdminChatId($chat->id)) {
                 return;
@@ -47,6 +48,11 @@ final class MaterialsAdminChatHandler
 
             $message = $bot->message();
             if ($message === null) {
+                return;
+            }
+
+            $flowText = trim($message->text ?? $message->caption ?? '');
+            if ($flowText !== '' && $memeDeps !== null && MemeAdminHandler::handleFlowMessage($bot, $memeDeps, $telegramId, $flowText)) {
                 return;
             }
 

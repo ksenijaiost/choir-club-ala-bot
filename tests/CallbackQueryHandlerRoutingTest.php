@@ -55,6 +55,7 @@ final class CallbackQueryHandlerRoutingTest extends TestCase
         'prg:',
         'stats:',
         'opn:',
+        'mem:',
     ];
 
     /**

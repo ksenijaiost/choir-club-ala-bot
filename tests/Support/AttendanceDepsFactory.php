@@ -27,7 +27,9 @@ use App\Services\ConsecutiveUnexcusedRecalculator;
 use App\Services\MemberBlockService;
 use App\Services\NotificationRecipientResolver;
 use App\Repositories\ProgramRepository;
+use App\Repositories\MemeRepository;
 use App\Repositories\UserAchievementRepository;
+use App\Services\MemeService;
 use App\Services\ChoirWrappedService;
 use App\Services\PartBattleService;
 use App\Services\PaymentTexts;
@@ -53,8 +55,10 @@ final class AttendanceDepsFactory
         $recipients = new NotificationRecipientResolver($config, $users);
         $blocks = new MemberBlockService($users, new BlockEventRepository($pdo));
         $recalculator = new ConsecutiveUnexcusedRecalculator($marks, $users);
-        $discipline = new AttendanceDiscipline($users, $texts, $recipients, $outbound, $blocks);
-        $streak = new AttendanceStreakService($marks, $users, new UserStreakAwardRepository($pdo), $texts, $recipients, $outbound);
+        $memeMedia = new RecordingMemeMediaOutbound();
+        $memes = new MemeService(new MemeRepository($pdo), $memeMedia, $outbound);
+        $discipline = new AttendanceDiscipline($users, $texts, $recipients, $outbound, $blocks, $memes);
+        $streak = new AttendanceStreakService($marks, $users, new UserStreakAwardRepository($pdo), $texts, $recipients, $outbound, $memes);
         $achievements = AchievementServiceFactory::make($config, $pdo, $texts, $outbound);
         $service = new AttendanceService($marks, $users, $discipline, $recalculator, $streak, $achievements);
         $messages = new AttendanceMessageFactory($texts);
@@ -97,6 +101,7 @@ final class AttendanceDepsFactory
             $achievements,
             $partBattle,
             $wrapped,
+            $memes,
         );
     }
 }
