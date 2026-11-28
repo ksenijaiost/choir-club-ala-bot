@@ -34,18 +34,13 @@ use App\Repositories\AttendanceMarkRepository;
 use App\Repositories\UserStreakAwardRepository;
 use App\Telegram\InteractiveMenuService;
 use App\Text\TextRepository;
-use App\Tests\Support\AttendanceDepsFactory;
 use App\Tests\Support\RecordingMemeMediaOutbound;
 use App\Tests\Support\RecordingTelegramOutbound;
 use PHPUnit\Framework\TestCase;
 use SergiX44\Nutgram\Nutgram;
-use SergiX44\Nutgram\Telegram\Properties\ChatType;
-use SergiX44\Nutgram\Telegram\Types\Chat\Chat;
 use SergiX44\Nutgram\Telegram\Types\Media\Animation;
 use SergiX44\Nutgram\Telegram\Types\Media\PhotoSize;
 use SergiX44\Nutgram\Telegram\Types\Message\Message;
-use SergiX44\Nutgram\Telegram\Types\User\User;
-
 final class MemeTest extends TestCase
 {
     public function testUploadPhotoAndAnimation(): void
@@ -228,6 +223,8 @@ final class MemeTest extends TestCase
         self::assertSame(1, $result['sent']);
         self::assertCount(1, $media->sends);
         self::assertTrue($media->sends[0]['has_keyboard']);
+
+        putenv('FAKE_NOW');
     }
 
     public function testStreakBrokenAndMilestoneUseMemes(): void
@@ -340,10 +337,21 @@ final class MemeTest extends TestCase
     {
         return new Config(
             botToken: 'test-token',
-            botUsername: 'test_bot',
-            conductorTelegramId: 1,
-            ownerTelegramId: 2,
+            ownerTelegramId: '2',
+            conductorTelegramId: '1',
+            adminChatId: '',
+            dbConnection: 'sqlite',
+            dbHost: '',
+            dbPort: '',
+            dbDatabase: ':memory:',
+            dbUsername: '',
+            dbPassword: '',
             timezone: 'Asia/Almaty',
+            webhookSecret: 'secret',
+            adminPagesKey: 'admin-key',
+            webhookUrl: '',
+            fakeNow: getenv('FAKE_NOW') !== false ? (string) getenv('FAKE_NOW') : null,
+            botUsername: 'test_bot',
         );
     }
 }
