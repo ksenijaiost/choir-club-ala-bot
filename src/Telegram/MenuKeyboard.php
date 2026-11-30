@@ -112,6 +112,10 @@ final class MenuKeyboard
             ];
         }
 
+        $rows[] = [
+            $texts->get('menu.daily_meme'),
+        ];
+
         $keyboard = ReplyKeyboardMarkup::make(resize_keyboard: true, is_persistent: true);
         foreach ($rows as $row) {
             $buttons = array_map(
@@ -169,6 +173,7 @@ final class MenuKeyboard
             $texts->get('menu.broadcasts_list'),
             $texts->get('menu.programs'),
             $texts->get('menu.memes'),
+            $texts->get('menu.daily_meme'),
         ];
     }
 }

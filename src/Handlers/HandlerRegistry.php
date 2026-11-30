@@ -130,7 +130,14 @@ final class HandlerRegistry
         $memeRepo = new MemeRepository($pdo);
         $memeMedia = new NutgramMemeMediaOutbound($bot);
         $memes = new MemeService($memeRepo, $memeMedia, $outbound);
-        $memeDeps = new MemeDeps($config, $users, $flows, $memeRepo, $texts, $interactiveMenus, $memes);
+        $dailyMeme = new \App\Services\DailyMemeService(
+            $config,
+            $memeRepo,
+            new \App\Repositories\UserDailyMemeRepository($pdo),
+            $memeMedia,
+            $texts,
+        );
+        $memeDeps = new MemeDeps($config, $users, $flows, $memeRepo, $texts, $interactiveMenus, $memes, $dailyMeme);
         $recipients = new NotificationRecipientResolver($config, $users);
         $recalculator = new ConsecutiveUnexcusedRecalculator($marks, $users);
         $discipline = new AttendanceDiscipline($users, $texts, $recipients, $outbound, $blockService, $memes);
@@ -328,8 +335,11 @@ final class HandlerRegistry
             $memeDeps,
         );
         MaterialsAdminChatHandler::register($bot, $texts, $access, $materials, $programDeps, $broadcast, $memeDeps);
+        MemesChatHandler::register($bot, $memeDeps, $access, $users);
         MemeMessageHandler::register($bot, $memeDeps, $access);
         MemeCommandHandler::register($bot, $memeDeps, $access, $users);
+        ChatIdCommandHandler::register($bot, $texts, $access, $users);
+        DailyMemeCommandHandler::register($bot, $texts, $users, $dailyMeme);
         AdminChatCommandHandler::register($bot, $texts, $access, $users, $songRepo, $materialRepo, $materials, $programRepo, $programDelivery);
         ErrorReportHandler::register($bot, $texts, $users, $access, $flows, $errorReports);
         StartHandler::register($bot, $texts, $users, $access, $interactiveMenus);

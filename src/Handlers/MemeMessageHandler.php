@@ -37,6 +37,10 @@ final class MemeMessageHandler
                 return;
             }
 
+            if ($access->isMemesChatId((int) $chat->id)) {
+                return;
+            }
+
             $inAdmin = $access->isAdminChatId($chat->id);
             if (!$inAdmin && $chat->type !== ChatType::PRIVATE) {
                 return;

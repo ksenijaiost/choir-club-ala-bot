@@ -115,6 +115,29 @@ final class AccessControl
         return in_array($role, [UserRole::OWNER, UserRole::CONDUCTOR, UserRole::ADMIN], true);
     }
 
+    public function isMemesChatId(int|string $chatId): bool
+    {
+        $configured = trim($this->config->memesChatId);
+
+        return $configured !== '' && (string) $chatId === $configured;
+    }
+
+    /**
+     * Удаление мемов из мем-чата — владелица и помощники.
+     *
+     * @param array<string, mixed> $user
+     */
+    public function canManageDailyMemePool(array $user): bool
+    {
+        if (($user['status'] ?? '') !== UserStatus::ACTIVE) {
+            return false;
+        }
+
+        $role = (string) ($user['role'] ?? '');
+
+        return $role === UserRole::OWNER || $role === UserRole::ADMIN;
+    }
+
     public function isAdminChatId(int|string $chatId): bool
     {
         if ($this->adminChatResolver !== null) {

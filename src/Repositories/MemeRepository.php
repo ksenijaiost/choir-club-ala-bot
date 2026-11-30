@@ -26,6 +26,49 @@ final class MemeRepository
         return (int) $this->pdo->lastInsertId();
     }
 
+    /**
+     * @return array<string, mixed>|null
+     */
+    public function findByFileUniqueId(string $fileUniqueId): ?array
+    {
+        $stmt = $this->pdo->prepare('SELECT * FROM memes WHERE file_unique_id = ? LIMIT 1');
+        $stmt->execute([$fileUniqueId]);
+        $row = $stmt->fetch(\PDO::FETCH_ASSOC);
+
+        return $row === false ? null : $row;
+    }
+
+    /**
+     * @return int|null id of existing or newly created row
+     */
+    public function createDailyIfNew(
+        string $fileId,
+        string $fileUniqueId,
+        string $mediaType,
+        ?int $createdByUserId,
+    ): ?int {
+        $existing = $this->findByFileUniqueId($fileUniqueId);
+        if ($existing !== null) {
+            return null;
+        }
+
+        return $this->create(
+            \App\Domain\MemeSituation::DAILY,
+            $fileId,
+            $fileUniqueId,
+            $mediaType,
+            $createdByUserId,
+        );
+    }
+
+    public function deleteByFileUniqueId(string $fileUniqueId): bool
+    {
+        $stmt = $this->pdo->prepare('DELETE FROM memes WHERE file_unique_id = ?');
+        $stmt->execute([$fileUniqueId]);
+
+        return $stmt->rowCount() > 0;
+    }
+
     public function deleteById(int $id): bool
     {
         $stmt = $this->pdo->prepare('DELETE FROM memes WHERE id = ?');
