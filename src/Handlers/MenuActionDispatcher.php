@@ -180,6 +180,12 @@ final class MenuActionDispatcher
             return true;
         }
 
+        if ($text === $texts->get('menu.daily_meme') && $memeDeps !== null) {
+            DailyMemeCommandHandler::deliver($bot, $texts, $memeDeps->daily, $user);
+
+            return true;
+        }
+
         if ($text === $texts->get('menu.memes') && $memeDeps !== null) {
             if (!$access->canManageBroadcasts($user)) {
                 SafeTelegram::sendMessage($bot, $memeDeps->texts->get('memes.forbidden'));

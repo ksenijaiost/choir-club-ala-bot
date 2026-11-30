@@ -127,6 +127,10 @@ final class MessageHandler
                     return;
                 }
 
+                if ($memeDeps !== null && MemeDaySettingsAdminHandler::handleFlowMessage($bot, $memeDeps, $telegramId, $text)) {
+                    return;
+                }
+
                 if ($memeDeps !== null && MemeAdminHandler::handleFlowMessage($bot, $memeDeps, $telegramId, $text)) {
                     return;
                 }

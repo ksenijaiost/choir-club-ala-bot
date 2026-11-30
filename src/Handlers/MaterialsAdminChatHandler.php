@@ -25,7 +25,7 @@ final class MaterialsAdminChatHandler
     ): void {
         $bot->onMessage(function (Nutgram $bot) use ($access, $deps, $programDeps, $broadcastDeps, $memeDeps): void {
             $chat = $bot->chat();
-            if ($chat === null || !$access->isAdminChatId($chat->id)) {
+            if ($chat === null || !$access->isAdminChatId($chat->id) || $access->isMemesChatId((int) $chat->id)) {
                 return;
             }
 
@@ -64,6 +64,15 @@ final class MaterialsAdminChatHandler
 
                 self::onTranslitCommand($bot, $deps, $user, $message, (int) $chat->id, (int) $message->message_id);
 
+                return;
+            }
+
+            if ($memeDeps !== null
+                && MemeAdminHandler::handleMediaMessage($bot, $memeDeps, $user, $message, (int) $chat->id)) {
+                return;
+            }
+
+            if ($message->animation !== null) {
                 return;
             }
 

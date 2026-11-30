@@ -16,10 +16,12 @@ final class MemeSituation
 
     public const PAYMENT_REMINDER = 'payment_reminder';
 
+    public const DAILY = 'daily';
+
     /**
      * @return list<string>
      */
-    public static function all(): array
+    public static function situational(): array
     {
         return [
             self::THIRD_STRIKE,
@@ -30,8 +32,21 @@ final class MemeSituation
         ];
     }
 
+    /**
+     * @return list<string>
+     */
+    public static function all(): array
+    {
+        return [...self::situational(), self::DAILY];
+    }
+
     public static function isValid(string $code): bool
     {
         return in_array($code, self::all(), true);
+    }
+
+    public static function isValidSituational(string $code): bool
+    {
+        return in_array($code, self::situational(), true);
     }
 }

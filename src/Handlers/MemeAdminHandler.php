@@ -30,7 +30,7 @@ final class MemeAdminHandler
         $counts = $deps->memes->countBySituation();
         $keyboard = InlineKeyboardMarkup::make();
 
-        foreach (MemeSituation::all() as $code) {
+        foreach (MemeSituation::situational() as $code) {
             $count = $counts[$code] ?? 0;
             $keyboard = $keyboard->addRow(
                 InlineKeyboardButton::make(
@@ -84,7 +84,7 @@ final class MemeAdminHandler
 
                 return true;
             }
-            if (!MemeSituation::isValid($m[1])) {
+            if (!MemeSituation::isValidSituational($m[1])) {
                 SafeTelegram::answerCallbackQuery($bot);
 
                 return true;
@@ -101,7 +101,7 @@ final class MemeAdminHandler
 
                 return true;
             }
-            if (!MemeSituation::isValid($m[1])) {
+            if (!MemeSituation::isValidSituational($m[1])) {
                 SafeTelegram::answerCallbackQuery($bot);
 
                 return true;
@@ -202,7 +202,7 @@ final class MemeAdminHandler
         }
 
         $situation = (string) ($state['context']['situation'] ?? '');
-        if (!MemeSituation::isValid($situation)) {
+        if (!MemeSituation::isValidSituational($situation)) {
             $deps->flows->clear($telegramId);
 
             return true;
@@ -244,7 +244,7 @@ final class MemeAdminHandler
         $counts = $deps->memes->countBySituation();
         $keyboard = InlineKeyboardMarkup::make();
 
-        foreach (MemeSituation::all() as $code) {
+        foreach (MemeSituation::situational() as $code) {
             $count = $counts[$code] ?? 0;
             $keyboard = $keyboard->addRow(
                 InlineKeyboardButton::make(
@@ -393,7 +393,7 @@ final class MemeAdminHandler
 
         $deps->flows->clear($telegramId);
 
-        if ($situation !== '' && MemeSituation::isValid($situation)) {
+        if ($situation !== '' && MemeSituation::isValidSituational($situation)) {
             self::editSituation($bot, $deps, $actor, $situation);
 
             return;

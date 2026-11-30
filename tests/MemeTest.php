@@ -25,7 +25,10 @@ use App\Services\AdminChatResolver;
 use App\Services\AttendanceDiscipline;
 use App\Services\AttendanceStreakService;
 use App\Services\MemberBlockService;
+use App\Services\DailyMemeService;
+use App\Services\MemeDaySettingsService;
 use App\Services\MemeService;
+use App\Repositories\UserDailyMemeRepository;
 use App\Services\NotificationRecipientResolver;
 use App\Services\PaymentReminderTextService;
 use App\Services\PaymentTexts;
@@ -290,7 +293,9 @@ final class MemeTest extends TestCase
         $outbound = new RecordingTelegramOutbound();
         $media = new RecordingMemeMediaOutbound();
         $service = new MemeService($repo, $media, $outbound);
-        $deps = new MemeDeps($config, $users, $flows, $repo, $texts, new InteractiveMenuService(new UserOpenMenuRepository($pdo)), $service);
+        $memeDaySettings = new MemeDaySettingsService(new BotSettingsRepository($pdo), $texts);
+        $daily = new DailyMemeService($config, $repo, new UserDailyMemeRepository($pdo), $media, $texts, $memeDaySettings);
+        $deps = new MemeDeps($config, $users, $flows, $repo, $texts, new InteractiveMenuService(new UserOpenMenuRepository($pdo)), $service, $daily, $memeDaySettings);
         $bot = Nutgram::fake();
 
         return [$pdo, $deps, $bot, $admin];
@@ -352,6 +357,7 @@ final class MemeTest extends TestCase
             webhookUrl: '',
             fakeNow: getenv('FAKE_NOW') !== false ? (string) getenv('FAKE_NOW') : null,
             botUsername: 'test_bot',
+            memesChatId: '',
         );
     }
 }

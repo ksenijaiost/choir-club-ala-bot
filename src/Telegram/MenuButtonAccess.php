@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Telegram;
 
 use App\Domain\UserRole;
+use App\Domain\UserStatus;
 use App\Handlers\PaymentMemberHandler;
 use App\Services\AccessControl;
 use App\Text\TextRepository;
@@ -61,6 +62,10 @@ final class MenuButtonAccess
         if ($label === $texts->get('menu.assign_conductor')
             || $label === $texts->get('menu.admin_chat')) {
             return $access->isOwner($user);
+        }
+
+        if ($label === $texts->get('menu.daily_meme')) {
+            return ($user['status'] ?? '') === UserStatus::ACTIVE;
         }
 
         if ($label === $texts->get('menu.broadcast')

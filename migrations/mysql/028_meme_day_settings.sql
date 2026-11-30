@@ -1,0 +1,1 @@
+INSERT IGNORE INTO bot_settings (setting_key, setting_value) VALUES ('meme_day_enabled', '0');

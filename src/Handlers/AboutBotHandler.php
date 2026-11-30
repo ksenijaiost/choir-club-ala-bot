@@ -194,13 +194,21 @@ final class AboutBotHandler
                 'meme_situations_list' => self::formatMemeSituationsList($texts),
             ]),
             'btn_memes' => $texts->get('menu.memes'),
+            'btn_daily_meme' => $texts->get('menu.daily_meme'),
+            'cmd_memday' => $texts->get('commands.memday'),
+            'daily_about_member' => $texts->get('memes.daily_about_member', [
+                'btn_daily_meme' => $texts->get('menu.daily_meme'),
+                'cmd_memday' => $texts->get('commands.memday'),
+            ]),
+            'daily_about_admin' => $texts->get('memes.daily_about_admin'),
+            'cmd_memeday_settings' => $texts->get('commands.memeday_settings'),
         ];
     }
 
     public static function formatMemeSituationsList(TextRepository $texts): string
     {
         $lines = [];
-        foreach (MemeSituation::all() as $code) {
+        foreach (MemeSituation::situational() as $code) {
             $lines[] = $texts->get('memes.situations.' . $code);
         }
 
