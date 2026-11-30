@@ -48,6 +48,12 @@ final class DailyMemeCommandHandler
         $chatId = (int) ($user['telegram_id'] ?? $bot->userId() ?? 0);
         $result = $dailyMeme->deliver($chatId, (int) $user['id']);
 
+        if ($result === 'disabled') {
+            MenuReplyHelper::sendWithMenu($bot, $texts, $user, $dailyMeme->disabledReplyText());
+
+            return;
+        }
+
         if ($result === 'empty') {
             MenuReplyHelper::sendWithMenu($bot, $texts, $user, $texts->get('daily_meme.empty_pool'));
         }

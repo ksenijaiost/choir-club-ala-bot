@@ -19,14 +19,19 @@ final class DailyMemeService
         private readonly UserDailyMemeRepository $daily,
         private readonly MemeMediaOutbound $media,
         private readonly TextRepository $texts,
+        private readonly MemeDaySettingsService $memeDaySettings,
     ) {
     }
 
     /**
-     * @return 'sent'|'empty'|'error'
+     * @return 'sent'|'empty'|'error'|'disabled'
      */
     public function deliver(int $chatId, int $userId): string
     {
+        if (!$this->memeDaySettings->isEnabled()) {
+            return 'disabled';
+        }
+
         $today = $this->todayIso();
         $assignment = $this->daily->find($userId, $today);
         $hadToday = $assignment !== null;
@@ -55,6 +60,11 @@ final class DailyMemeService
         }
 
         return 'sent';
+    }
+
+    public function disabledReplyText(): string
+    {
+        return $this->memeDaySettings->getDisabledText();
     }
 
     /**

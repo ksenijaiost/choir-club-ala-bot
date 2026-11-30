@@ -12,6 +12,7 @@ use App\Domain\UserRole;
 use App\Domain\UserStatus;
 use App\Handlers\MemeDeps;
 use App\Handlers\MemesChatHandler;
+use App\Repositories\BotSettingsRepository;
 use App\Repositories\MemeRepository;
 use App\Repositories\UserDailyMemeRepository;
 use App\Repositories\UserFlowRepository;
@@ -19,6 +20,7 @@ use App\Repositories\UserOpenMenuRepository;
 use App\Repositories\UserRepository;
 use App\Services\AccessControl;
 use App\Services\DailyMemeService;
+use App\Services\MemeDaySettingsService;
 use App\Services\MemeService;
 use App\Telegram\InteractiveMenuService;
 use App\Telegram\MemeMediaExtractor;
@@ -87,12 +89,15 @@ final class DailyMemeTest extends TestCase
         $users = new UserRepository($pdo);
         $uid = $users->create(601, 'Мемчик', 'tenor', UserRole::MEMBER, UserStatus::ACTIVE);
         $media = new RecordingMemeMediaOutbound();
+        $settings = new MemeDaySettingsService(new BotSettingsRepository($pdo), $texts);
+        $settings->setEnabled(true);
         $service = new DailyMemeService(
             $this->testConfig(),
             $repo,
             new UserDailyMemeRepository($pdo),
             $media,
             $texts,
+            $settings,
         );
 
         self::assertSame('sent', $service->deliver(601, $uid));
@@ -118,7 +123,9 @@ final class DailyMemeTest extends TestCase
         $repo->deleteById($id);
 
         $media = new RecordingMemeMediaOutbound();
-        $service = new DailyMemeService($this->testConfig(), $repo, $daily, $media, $texts);
+        $settings = new MemeDaySettingsService(new BotSettingsRepository($pdo), $texts);
+        $settings->setEnabled(true);
+        $service = new DailyMemeService($this->testConfig(), $repo, $daily, $media, $texts, $settings);
         self::assertSame('sent', $service->deliver(602, $uid));
         self::assertSame('stay', $media->sends[0]['file_id']);
     }
@@ -130,12 +137,15 @@ final class DailyMemeTest extends TestCase
         $texts = TextRepository::fromFile(dirname(__DIR__) . '/texts/ru.json');
         $users = new UserRepository($pdo);
         $uid = $users->create(603, 'Пусто', 'tenor', UserRole::MEMBER, UserStatus::ACTIVE);
+        $settings = new MemeDaySettingsService(new BotSettingsRepository($pdo), $texts);
+        $settings->setEnabled(true);
         $service = new DailyMemeService(
             $this->testConfig(),
             new MemeRepository($pdo),
             new UserDailyMemeRepository($pdo),
             new RecordingMemeMediaOutbound(),
             $texts,
+            $settings,
         );
         self::assertSame('empty', $service->deliver(603, $uid));
     }
@@ -173,6 +183,7 @@ final class DailyMemeTest extends TestCase
         $flows = new UserFlowRepository($pdo);
         $repo = new MemeRepository($pdo);
         $media = new RecordingMemeMediaOutbound();
+        $settings = new MemeDaySettingsService(new BotSettingsRepository($pdo), $texts);
 
         return new MemeDeps(
             $config,
@@ -182,7 +193,8 @@ final class DailyMemeTest extends TestCase
             $texts,
             new InteractiveMenuService(new UserOpenMenuRepository($pdo)),
             new MemeService($repo, $media, new RecordingTelegramOutbound()),
-            new DailyMemeService($config, $repo, new UserDailyMemeRepository($pdo), $media, $texts),
+            new DailyMemeService($config, $repo, new UserDailyMemeRepository($pdo), $media, $texts, $settings),
+            $settings,
         );
     }
 

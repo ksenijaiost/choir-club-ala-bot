@@ -152,6 +152,17 @@ final class CallbackQueryHandler
                 return;
             }
 
+            if (str_starts_with($data, 'mdm:') && $memeDeps !== null) {
+                $actorRow = $users->findByTelegramId($actorTelegramId);
+                if ($actorRow === null) {
+                    return;
+                }
+
+                if (MemeDaySettingsAdminHandler::handleCallback($bot, $memeDeps, $access, $actorRow, $data, $actorTelegramId)) {
+                    return;
+                }
+            }
+
             if (str_starts_with($data, 'mem:') && $memeDeps !== null) {
                 $actorRow = $users->findByTelegramId($actorTelegramId);
                 if ($actorRow === null) {

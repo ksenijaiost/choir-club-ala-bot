@@ -201,6 +201,7 @@ final class AboutBotHandler
                 'cmd_memday' => $texts->get('commands.memday'),
             ]),
             'daily_about_admin' => $texts->get('memes.daily_about_admin'),
+            'cmd_memeday_settings' => $texts->get('commands.memeday_settings'),
         ];
     }
 
