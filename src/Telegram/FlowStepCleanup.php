@@ -82,6 +82,8 @@ final class FlowStepCleanup
         string $promptText,
         array &$ctx,
         ?string $cancelCallback,
+        ?InteractiveMenuService $menus = null,
+        ?int $ownerTelegramId = null,
     ): void {
         self::deleteStoredPrompts($bot, $ctx);
 
@@ -115,7 +117,11 @@ final class FlowStepCleanup
         );
 
         if ($message !== null) {
-            self::appendPrompt($ctx, $chatId, (int) $message->message_id);
+            $messageId = (int) $message->message_id;
+            self::appendPrompt($ctx, $chatId, $messageId);
+            if ($menus !== null && $ownerTelegramId !== null && $cancelCallback !== null && $cancelCallback !== '') {
+                $menus->recordOpen($ownerTelegramId, $chatId, $messageId);
+            }
         }
     }
 

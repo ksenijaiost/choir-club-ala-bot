@@ -7,8 +7,10 @@ namespace App\Services;
 use App\Repositories\BroadcastRepository;
 use App\Repositories\UserRepository;
 use App\Telegram\TelegramApiRetry;
+use App\Telegram\TelegramHtml;
 use App\Telegram\TelegramOutbound;
 use App\Text\TextRepository;
+use SergiX44\Nutgram\Telegram\Properties\ParseMode;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardMarkup;
 
 final class BroadcastDeliveryService
@@ -43,9 +45,9 @@ final class BroadcastDeliveryService
 
         $kind = (string) ($broadcast['kind'] ?? '');
         $body = (string) ($broadcast['text'] ?? '');
-        $header = $this->texts->get('broadcast.message_header', [
+        $header = TelegramHtml::escape($this->texts->get('broadcast.message_header', [
             'author' => $this->roles->displayNameWithBadge($author),
-        ]);
+        ]));
         $messageText = $header . "\n\n" . $body;
 
         $options = $kind === BroadcastRepository::KIND_POLL
@@ -133,7 +135,7 @@ final class BroadcastDeliveryService
 
         try {
             $messageId = TelegramApiRetry::run(function () use ($telegramId, $text, $keyboard): ?int {
-                return $this->outbound->sendMessage($telegramId, $text, $keyboard);
+                return $this->outbound->sendMessage($telegramId, $text, $keyboard, ParseMode::HTML);
             });
             if ($messageId !== null) {
                 usleep(self::PAUSE_MICROSECONDS);

@@ -303,6 +303,8 @@ final class ProgramAdminHandler
                 $deps->texts->get('programs.prompt_create_date'),
                 $ctx,
                 'prg:cn',
+                $deps->interactiveMenus,
+                $telegramId,
             );
             $deps->flows->set($telegramId, self::FLOW_CREATE_DATE, $ctx);
 
@@ -428,7 +430,15 @@ final class ProgramAdminHandler
         array &$ctx,
         string $textKey,
     ): void {
-        GroupFlowSession::sendTextPrompt($bot, $deps->texts, $deps->texts->get($textKey), $ctx, 'prg:cn');
+        GroupFlowSession::sendTextPrompt(
+            $bot,
+            $deps->texts,
+            $deps->texts->get($textKey),
+            $ctx,
+            'prg:cn',
+            $deps->interactiveMenus,
+            $telegramId,
+        );
         $deps->flows->set($telegramId, $flow, $ctx);
     }
 
@@ -445,7 +455,25 @@ final class ProgramAdminHandler
         string $promptKey,
     ): void {
         self::bindGroupFromBot($bot, $access, $ctx, $actorTg);
-        GroupFlowSession::sendTextPrompt($bot, $deps->texts, $deps->texts->get($promptKey), $ctx, 'prg:cn');
+        $chatId = $bot->chatId();
+        if (GroupFlowSession::flowBlocksOtherChat($deps->flows, $actorTg, $chatId !== null ? (int) $chatId : null)) {
+            $actor = $deps->users->findByTelegramId($actorTg);
+            if ($actor !== null) {
+                self::sendActorFeedback($bot, $deps, $actor, $deps->texts->get('broadcast.wizard_other_chat_busy'), $ctx);
+            }
+
+            return;
+        }
+
+        GroupFlowSession::sendTextPrompt(
+            $bot,
+            $deps->texts,
+            $deps->texts->get($promptKey),
+            $ctx,
+            'prg:cn',
+            $deps->interactiveMenus,
+            $actorTg,
+        );
         $deps->flows->set($actorTg, $flow, $ctx);
     }
 

@@ -6,6 +6,7 @@ namespace App\Telegram;
 
 use App\Repositories\UserFlowRepository;
 use App\Text\TextRepository;
+use App\Telegram\InteractiveMenuService;
 use SergiX44\Nutgram\Nutgram;
 
 final class GroupFlowSession
@@ -76,8 +77,10 @@ final class GroupFlowSession
         string $promptText,
         array &$ctx,
         ?string $cancelCallback = null,
+        ?InteractiveMenuService $menus = null,
+        ?int $ownerTelegramId = null,
     ): void {
-        FlowStepCleanup::sendStepPrompt($bot, $texts, $promptText, $ctx, $cancelCallback);
+        FlowStepCleanup::sendStepPrompt($bot, $texts, $promptText, $ctx, $cancelCallback, $menus, $ownerTelegramId);
     }
 
     public static function flowBlocksOtherChat(

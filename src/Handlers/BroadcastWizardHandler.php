@@ -13,7 +13,9 @@ use App\Telegram\GroupFlowSession;
 use App\Telegram\InlineMenuHelper;
 use App\Telegram\MenuReplyHelper;
 use App\Telegram\SafeTelegram;
+use App\Telegram\TelegramHtml;
 use SergiX44\Nutgram\Nutgram;
+use SergiX44\Nutgram\Telegram\Properties\ParseMode;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardButton;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardMarkup;
 
@@ -41,6 +43,18 @@ final class BroadcastWizardHandler
         }
 
         $telegramId = (int) ($actor['telegram_id'] ?? $bot->userId() ?? 0);
+        $resolvedChatId = $targetChatId ?? $bot->chatId();
+        if (GroupFlowSession::flowBlocksOtherChat($deps->flows, $telegramId, $resolvedChatId !== null ? (int) $resolvedChatId : null)) {
+            $notice = $deps->texts->get('broadcast.wizard_other_chat_busy');
+            if ($resolvedChatId !== null && $access->isAdminChatId((int) $resolvedChatId)) {
+                SafeTelegram::sendMessage($bot, $notice, (int) $resolvedChatId, null, null, false, $replyToMessageId);
+            } else {
+                MenuReplyHelper::sendWithMenu($bot, $deps->texts, $actor, $notice);
+            }
+
+            return;
+        }
+
         $ctx = [
             'step' => 'kind',
             'kind' => null,
@@ -183,6 +197,7 @@ final class BroadcastWizardHandler
         int $telegramId,
         string $text,
         ?int $chatId = null,
+        ?string $htmlBody = null,
     ): bool {
         $state = $deps->flows->get($telegramId);
         if ($state === null || ($state['flow'] ?? '') !== self::FLOW) {
@@ -205,18 +220,20 @@ final class BroadcastWizardHandler
         FlowStepCleanup::recordUserReply($bot, $ctx, $chatId);
         $deps->flows->set($telegramId, self::FLOW, $ctx);
 
-        if ($step === 'body') {
+        if ($step === 'body' || $step === 'preview') {
             $trimmed = trim($text);
             if ($trimmed === '' || mb_strlen($trimmed) > self::TEXT_BODY_MAX) {
                 self::sendWizardPrompt($bot, $deps, $ctx, $telegramId, 'broadcast.wizard_body_invalid');
 
                 return true;
             }
-            $ctx['text'] = $trimmed;
+            self::storeBodyText($ctx, $trimmed, $htmlBody);
             $kind = (string) ($ctx['kind'] ?? '');
             if ($kind === BroadcastRepository::KIND_POLL) {
                 $ctx['step'] = 'options';
-                $ctx['options'] = [];
+                if ($step === 'body') {
+                    $ctx['options'] = [];
+                }
             } else {
                 $ctx['step'] = 'preview';
             }
@@ -348,39 +365,79 @@ final class BroadcastWizardHandler
         }
 
         if (GroupFlowSession::isGroupContext($ctx) && ($step === 'body' || $step === 'options')) {
-            GroupFlowSession::sendTextPrompt($bot, $deps->texts, $text, $ctx, 'bc:w:cn');
+            GroupFlowSession::sendTextPrompt(
+                $bot,
+                $deps->texts,
+                $text,
+                $ctx,
+                'bc:w:cn',
+                $deps->interactiveMenus,
+                $telegramId,
+            );
             $deps->flows->set($telegramId, self::FLOW, $ctx);
             $text = $deps->texts->get('broadcast.wizard_group_step_hint');
         }
 
         $keyboard = self::stepKeyboard($deps, $ctx, $step);
+        $parseMode = ($step === 'preview' && $kind !== BroadcastRepository::KIND_POLL)
+            ? ParseMode::HTML
+            : null;
         $target = self::wizardMessageTarget($bot, $deps, $telegramId);
-        if ($target === null) {
+        $targetChatId = $bot->chatId() ?? $telegramId;
+        if ($target !== null) {
+            $targetChatId = (int) $target['chat_id'];
+        }
+
+        if ($target === null || (int) ($target['message_id'] ?? 0) <= 0) {
             $message = InlineMenuHelper::sendInteractiveMenu(
                 $bot,
                 $deps->interactiveMenus,
                 $telegramId,
                 $text,
                 $keyboard,
-                $bot->chatId() ?? $telegramId,
+                $targetChatId,
+                $parseMode,
             );
             if ($message !== null) {
                 self::persistWizardMessage($deps, $telegramId, (int) $message->message_id);
+                if (GroupFlowSession::isGroupContext($ctx)) {
+                    $deps->interactiveMenus->recordOpen($telegramId, $targetChatId, (int) $message->message_id);
+                }
             }
 
             return;
         }
 
-        if ($target['message_id'] <= 0) {
-            $message = SafeTelegram::sendMessage($bot, $text, $target['chat_id'], $keyboard);
-            if ($message !== null) {
-                self::persistWizardMessage($deps, $telegramId, (int) $message->message_id);
-            }
-
-            return;
+        SafeTelegram::editMessageText(
+            $bot,
+            (int) $target['chat_id'],
+            (int) $target['message_id'],
+            $text,
+            $keyboard,
+            $parseMode,
+        );
+        InlineMenuHelper::trackEditedMenu(
+            $deps->interactiveMenus,
+            $telegramId,
+            (int) $target['chat_id'],
+            (int) $target['message_id'],
+            $keyboard,
+        );
+        if (GroupFlowSession::isGroupContext($ctx)) {
+            $deps->interactiveMenus->recordOpen(
+                $telegramId,
+                (int) $target['chat_id'],
+                (int) $target['message_id'],
+            );
         }
+    }
 
-        CallbackUi::editCurrentMessage($bot, $text, $keyboard, $deps->interactiveMenus, $telegramId);
+    /**
+     * @param array<string, mixed> $ctx
+     */
+    private static function storeBodyText(array &$ctx, string $plain, ?string $html): void
+    {
+        $ctx['text'] = ($html !== null && $html !== '') ? $html : TelegramHtml::escape($plain);
     }
 
     /**
@@ -554,7 +611,15 @@ final class BroadcastWizardHandler
         int $telegramId,
         string $textKey,
     ): void {
-        GroupFlowSession::sendTextPrompt($bot, $deps->texts, $deps->texts->get($textKey), $ctx, 'bc:w:cn');
+        GroupFlowSession::sendTextPrompt(
+            $bot,
+            $deps->texts,
+            $deps->texts->get($textKey),
+            $ctx,
+            'bc:w:cn',
+            $deps->interactiveMenus,
+            $telegramId,
+        );
         $deps->flows->set($telegramId, self::FLOW, $ctx);
     }
 

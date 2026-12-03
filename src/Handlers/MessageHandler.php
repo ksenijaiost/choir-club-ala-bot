@@ -10,6 +10,7 @@ use App\Services\AccessControl;
 use App\Services\ErrorReportService;
 use App\Services\UserIdentitySync;
 use App\Telegram\MenuKeyboard;
+use App\Telegram\TelegramHtml;
 use App\Telegram\MenuReplyHelper;
 use App\Telegram\PartKeyboard;
 use App\Text\TextRepository;
@@ -56,10 +57,12 @@ final class MessageHandler
                 $users,
             );
 
-            $text = trim($bot->message()->text ?? '');
+            $message = $bot->message();
+            $text = trim($message->text ?? '');
             if ($text === '') {
                 return;
             }
+            $htmlBody = TelegramHtml::fromMessage($message);
 
             if (str_starts_with($text, '/')) {
                 return;
@@ -209,6 +212,7 @@ final class MessageHandler
                     $telegramId,
                     $text,
                     $bot->chatId(),
+                    $htmlBody,
                 )) {
                     return;
                 }
