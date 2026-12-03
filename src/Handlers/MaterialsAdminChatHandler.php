@@ -9,6 +9,7 @@ use App\Services\AccessControl;
 use App\Services\TranslitUploadCommand;
 use App\Services\UserIdentitySync;
 use App\Telegram\TelegramFileExtractor;
+use App\Telegram\TelegramHtml;
 use App\Text\TextRepository;
 use SergiX44\Nutgram\Nutgram;
 
@@ -52,6 +53,7 @@ final class MaterialsAdminChatHandler
             }
 
             $flowText = trim($message->text ?? $message->caption ?? '');
+            $htmlBody = TelegramHtml::fromMessage($message);
             if ($flowText !== '' && $memeDeps !== null && MemeAdminHandler::handleFlowMessage($bot, $memeDeps, $telegramId, $flowText)) {
                 return;
             }
@@ -119,6 +121,7 @@ final class MaterialsAdminChatHandler
                     $telegramId,
                     $text,
                     (int) $chat->id,
+                    $htmlBody,
                 )) {
                     return;
                 }
