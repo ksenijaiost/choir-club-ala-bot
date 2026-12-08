@@ -116,6 +116,7 @@ final class IntroDayHandler
             $deps->access->canViewParticipantLists($viewer),
             $keyboard,
             $prefix,
+            $deps->texts->get('intro.card_keyboard_anchor'),
         );
     }
 }

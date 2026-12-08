@@ -283,9 +283,11 @@ final class ProfileExtendedHandler
             $bot,
             (int) ($user['telegram_id'] ?? $bot->chatId() ?? 0),
             $user,
-            $user,
-            $deps->access->canViewParticipantLists($user),
+            null,
+            false,
             $keyboard,
+            null,
+            $deps->texts->get('profile.preview_keyboard_anchor'),
         );
     }
 

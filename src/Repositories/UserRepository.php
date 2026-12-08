@@ -486,19 +486,76 @@ final class UserRepository
         return trim((string) ($user['real_first_name'] ?? '')) !== '';
     }
 
+    public function hasIntroProfileContent(array $user, int $profilePhotoCount = 0): bool
+    {
+        if ($this->hasRealFirstName($user)) {
+            return true;
+        }
+        if (trim((string) ($user['real_last_name'] ?? '')) !== '') {
+            return true;
+        }
+        if ((int) ($user['birth_day'] ?? 0) > 0 && (int) ($user['birth_month'] ?? 0) > 0) {
+            return true;
+        }
+        if (trim((string) ($user['about_text'] ?? '')) !== '') {
+            return true;
+        }
+
+        return $profilePhotoCount > 0;
+    }
+
+    /**
+     * @return list<int>
+     */
+    public function listStaffTelegramIdsForBotCommands(): array
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT telegram_id FROM users
+             WHERE status = ? AND role IN (?, ?, ?) AND telegram_id > 0',
+        );
+        $stmt->execute([UserStatus::ACTIVE, UserRole::ADMIN, UserRole::CONDUCTOR, UserRole::OWNER]);
+        $ids = [];
+        foreach ($stmt->fetchAll(\PDO::FETCH_ASSOC) ?: [] as $row) {
+            $ids[] = (int) ($row['telegram_id'] ?? 0);
+        }
+
+        return array_values(array_unique(array_filter($ids, static fn (int $id): bool => $id > 0)));
+    }
+
     /**
      * @return list<array<string, mixed>>
      */
     public function listIntroCandidates(int $excludeUserId): array
     {
-        $stmt = $this->pdo->prepare(
-            'SELECT * FROM users
-             WHERE status = ?
-               AND id != ?
-               AND real_first_name IS NOT NULL
-               AND TRIM(real_first_name) != \'\'',
-        );
-        $stmt->execute([UserStatus::ACTIVE, $excludeUserId]);
+        if ($this->pdo->getAttribute(\PDO::ATTR_DRIVER_NAME) === 'sqlite') {
+            $sql = 'SELECT DISTINCT u.* FROM users u
+                LEFT JOIN user_profile_photos p ON p.user_id = u.id
+                WHERE u.status = ?
+                  AND u.role != ?
+                  AND u.id != ?
+                  AND (
+                    (u.real_first_name IS NOT NULL AND TRIM(u.real_first_name) != \'\')
+                    OR (u.real_last_name IS NOT NULL AND TRIM(u.real_last_name) != \'\')
+                    OR (u.birth_day IS NOT NULL AND u.birth_month IS NOT NULL AND u.birth_day > 0)
+                    OR (u.about_text IS NOT NULL AND TRIM(u.about_text) != \'\')
+                    OR p.id IS NOT NULL
+                  )';
+        } else {
+            $sql = 'SELECT DISTINCT u.* FROM users u
+                WHERE u.status = ?
+                  AND u.role != ?
+                  AND u.id != ?
+                  AND (
+                    (u.real_first_name IS NOT NULL AND TRIM(u.real_first_name) != \'\')
+                    OR (u.real_last_name IS NOT NULL AND TRIM(u.real_last_name) != \'\')
+                    OR (u.birth_day IS NOT NULL AND u.birth_month IS NOT NULL AND u.birth_day > 0)
+                    OR (u.about_text IS NOT NULL AND TRIM(u.about_text) != \'\')
+                    OR EXISTS (SELECT 1 FROM user_profile_photos p WHERE p.user_id = u.id)
+                  )';
+        }
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute([UserStatus::ACTIVE, UserRole::CONDUCTOR, $excludeUserId]);
 
         return $stmt->fetchAll(\PDO::FETCH_ASSOC) ?: [];
     }
