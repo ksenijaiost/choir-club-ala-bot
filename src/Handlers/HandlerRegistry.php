@@ -334,7 +334,7 @@ final class HandlerRegistry
         $introSeen = new UserIntroSeenRepository($pdo);
         $introViewerState = new UserIntroViewerStateRepository($pdo);
         $profileBirthdays = new ProfileBirthdayFormatter($texts);
-        $profileCards = new ProfileCardService($texts, $rolePresenter, $profileBirthdays, $profilePhotos);
+        $profileCards = new ProfileCardService($config, $texts, $rolePresenter, $profileBirthdays, $profilePhotos);
         $profileSummary = new ProfileSummaryPresenter($texts, $users, $profileBirthdays, $profilePhotos);
         $jobDeliveries = new JobDeliveryRepository($pdo);
         $introDay = new IntroDayService($users, $introSeen, $introViewerState);

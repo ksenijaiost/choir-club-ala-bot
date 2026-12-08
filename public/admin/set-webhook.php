@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Bootstrap;
 use App\Http\AdminGate;
 use App\Repositories\BotSettingsRepository;
+use App\Repositories\UserRepository;
 use App\Services\AdminChatBotCommands;
 use App\Services\AdminChatResolver;
 use App\Services\PrivateChatBotCommands;
@@ -41,7 +42,7 @@ if ($ok) {
 
     $texts = Bootstrap::texts();
     try {
-        PrivateChatBotCommands::register($bot, $texts);
+        PrivateChatBotCommands::register($bot, $texts, new UserRepository(Bootstrap::pdo()));
         echo "Private chat commands registered.\n";
     } catch (\Throwable $e) {
         echo 'Private chat commands registration failed: ' . $e->getMessage() . "\n";

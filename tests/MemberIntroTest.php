@@ -483,6 +483,113 @@ final class MemberIntroTest extends TestCase
         self::assertNull($flows->get($tg));
     }
 
+    public function testKeyboardAnchorsAreVisibleText(): void
+    {
+        $texts = TextRepository::fromFile(dirname(__DIR__) . '/texts/ru.json');
+        self::assertStringNotContainsString('⠀', $texts->get('profile.preview_keyboard_anchor'));
+        self::assertStringContainsString('👆', $texts->get('intro.card_keyboard_anchor'));
+    }
+
+    public function testPreviewHidesBirthYearEvenForAdminSubject(): void
+    {
+        $deps = $this->makeDeps();
+        $subject = [
+            'id' => 1,
+            'display_name' => 'Админ',
+            'role' => UserRole::ADMIN,
+            'status' => UserStatus::ACTIVE,
+            'real_first_name' => 'Имя',
+            'real_last_name' => 'Фамилия',
+            'voice_part' => 'tenor',
+            'telegram_username' => null,
+            'telegram_id' => 55,
+            'about_text' => '',
+            'birth_day' => 19,
+            'birth_month' => 5,
+            'birth_year' => 1995,
+        ];
+
+        $html = $deps->cards->buildHtml($subject, null, false);
+        self::assertStringNotContainsString('1995', $html);
+
+        $own = $deps->cards->buildHtml($subject, $subject, false);
+        self::assertStringContainsString('1995', $own);
+    }
+
+    public function testProfileCardWithoutRealNameHasNoBlankNameLine(): void
+    {
+        $deps = $this->makeDeps();
+        $subject = [
+            'id' => 1,
+            'display_name' => 'Только ник',
+            'role' => UserRole::MEMBER,
+            'status' => UserStatus::ACTIVE,
+            'real_first_name' => '',
+            'real_last_name' => '',
+            'voice_part' => 'tenor',
+            'telegram_username' => 'nick',
+            'telegram_id' => 1,
+            'about_text' => 'Привет',
+            'birth_day' => 0,
+            'birth_month' => 0,
+            'birth_year' => 0,
+        ];
+
+        $lines = explode("\n", $deps->cards->buildHeaderHtml($subject, null, false));
+        self::assertCount(3, $lines);
+        self::assertStringContainsString('Только ник', $lines[0]);
+    }
+
+    public function testIntroCandidateWithOnlyBirthday(): void
+    {
+        $pdo = Connection::make($this->testConfig());
+        (new Migrator($pdo, 'sqlite'))->migrate();
+        $users = new UserRepository($pdo);
+        $viewerId = $users->create(91_001, 'Я', 'tenor', UserRole::MEMBER, UserStatus::ACTIVE);
+        $candId = $users->create(91_002, 'ДР', 'bass', UserRole::MEMBER, UserStatus::ACTIVE);
+        $users->updateBirthday($candId, 19, 5, null);
+
+        $candidates = $users->listIntroCandidates($viewerId);
+        self::assertCount(1, $candidates);
+        self::assertSame($candId, (int) $candidates[0]['id']);
+    }
+
+    public function testIntroCandidateWithOnlyAbout(): void
+    {
+        $pdo = Connection::make($this->testConfig());
+        (new Migrator($pdo, 'sqlite'))->migrate();
+        $users = new UserRepository($pdo);
+        $viewerId = $users->create(92_001, 'Я', 'tenor', UserRole::MEMBER, UserStatus::ACTIVE);
+        $candId = $users->create(92_002, 'О', 'bass', UserRole::MEMBER, UserStatus::ACTIVE);
+        $users->updateAboutText($candId, 'текст');
+
+        self::assertCount(1, $users->listIntroCandidates($viewerId));
+    }
+
+    public function testIntroCandidateWithOnlyPhoto(): void
+    {
+        $pdo = Connection::make($this->testConfig());
+        (new Migrator($pdo, 'sqlite'))->migrate();
+        $users = new UserRepository($pdo);
+        $photos = new UserProfilePhotoRepository($pdo);
+        $viewerId = $users->create(93_001, 'Я', 'tenor', UserRole::MEMBER, UserStatus::ACTIVE);
+        $candId = $users->create(93_002, 'Ф', 'bass', UserRole::MEMBER, UserStatus::ACTIVE);
+        $photos->addPhoto($candId, 'file');
+
+        self::assertCount(1, $users->listIntroCandidates($viewerId));
+    }
+
+    public function testEmptyProfileNotIntroCandidate(): void
+    {
+        $pdo = Connection::make($this->testConfig());
+        (new Migrator($pdo, 'sqlite'))->migrate();
+        $users = new UserRepository($pdo);
+        $viewerId = $users->create(94_001, 'Я', 'tenor', UserRole::MEMBER, UserStatus::ACTIVE);
+        $users->create(94_002, 'Пусто', 'bass', UserRole::MEMBER, UserStatus::ACTIVE);
+
+        self::assertSame([], $users->listIntroCandidates($viewerId));
+    }
+
     public function testMyProfileSummaryPreview(): void
     {
         $deps = $this->makeDeps();
@@ -508,7 +615,7 @@ final class MemberIntroTest extends TestCase
         $access = new AccessControl($config);
         $roles = new UserRolePresenter($texts);
         $birthdays = new ProfileBirthdayFormatter($texts);
-        $cards = new ProfileCardService($texts, $roles, $birthdays, $photos);
+        $cards = new ProfileCardService($config, $texts, $roles, $birthdays, $photos);
         $seen = new UserIntroSeenRepository($pdo);
         $viewerState = new UserIntroViewerStateRepository($pdo);
 

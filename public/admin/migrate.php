@@ -9,6 +9,7 @@ use App\Repositories\BotSettingsRepository;
 use App\Services\AdminChatBotCommands;
 use App\Services\AdminChatKeyboardRemoval;
 use App\Services\AdminChatResolver;
+use App\Repositories\UserRepository;
 use App\Services\PrivateChatBotCommands;
 
 require dirname(__DIR__, 2) . '/vendor/autoload.php';
@@ -56,7 +57,7 @@ try {
         $bot = Bootstrap::bot();
         $texts = Bootstrap::texts();
         try {
-            PrivateChatBotCommands::register($bot, $texts);
+            PrivateChatBotCommands::register($bot, $texts, new UserRepository(Bootstrap::pdo()));
             echo "Private chat commands registered.\n";
         } catch (\Throwable $e) {
             echo 'Private chat commands registration failed: ' . $e->getMessage() . "\n";
