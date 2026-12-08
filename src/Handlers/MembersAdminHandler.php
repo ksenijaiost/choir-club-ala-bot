@@ -9,6 +9,7 @@ use App\Services\VoicePartRules;
 use App\Domain\VoicePart;
 use App\Repositories\UserRepository;
 use App\Services\AccessControl;
+use App\Services\BotBlockedPresenter;
 use App\Services\AdminChatCommandMessenger;
 use App\Services\AdminChatMemberListPresenter;
 use App\Services\MemberBlockService;
@@ -33,8 +34,9 @@ final class MembersAdminHandler
         AccessControl $access,
         MemberBlockService $blocks,
         InteractiveMenuService $interactiveMenus,
+        BotBlockedPresenter $botBlocked,
     ): void {
-        $bot->onCommand('members', function (Nutgram $bot) use ($texts, $users, $access, $interactiveMenus): void {
+        $bot->onCommand('members', function (Nutgram $bot) use ($texts, $users, $access, $interactiveMenus, $botBlocked): void {
             $chatId = $bot->chatId();
             if ($chatId !== null && $access->isAdminChatId($chatId)) {
                 $user = AdminChatCommandHandler::resolveActor($bot, $access, $users);
@@ -42,7 +44,7 @@ final class MembersAdminHandler
                     return;
                 }
 
-                $presenter = new AdminChatMemberListPresenter($users, $texts, new UserRolePresenter($texts));
+                $presenter = new AdminChatMemberListPresenter($users, $texts, new UserRolePresenter($texts), $botBlocked);
                 AdminChatCommandMessenger::sendHtmlChunks($bot, (int) $chatId, $presenter->buildMessageChunks());
 
                 return;
@@ -58,7 +60,7 @@ final class MembersAdminHandler
                 return;
             }
 
-            self::openFilterUi($bot, $texts, $access, $user, $interactiveMenus);
+            self::openFilterUi($bot, $texts, $access, $user, $interactiveMenus, $botBlocked);
         });
     }
 
@@ -71,6 +73,7 @@ final class MembersAdminHandler
         AccessControl $access,
         array $user,
         InteractiveMenuService $interactiveMenus,
+        ?BotBlockedPresenter $botBlocked = null,
     ): void {
         if (!$access->hasConductorPrivileges($user)) {
             $bot->sendMessage($texts->get('admin.only_conductor_or_owner'));
@@ -123,6 +126,7 @@ final class MembersAdminHandler
         string $filter,
         int $page = 0,
         ?int $chatId = null,
+        ?BotBlockedPresenter $botBlocked = null,
     ): void {
         $all = $users->listSingingMembersForAdmin($filter === 'all' ? null : $filter);
         $members = InlineMenuHelper::pageSlice($all, $page);
@@ -149,7 +153,7 @@ final class MembersAdminHandler
                 ? 'admin.member_status_blocked'
                 : 'admin.member_status_active';
             $badge = $roles->singingRoleBadge($member);
-            $name = (string) $member['display_name'];
+            $name = ($botBlocked?->listNamePrefix($member) ?? '') . (string) $member['display_name'];
             $nameWithBadge = $badge !== '' ? $name . ' · ' . $badge : $name;
             $statusText = $texts->get($statusKey);
 
@@ -168,9 +172,10 @@ final class MembersAdminHandler
                 ]);
             }
 
+            $buttonLabel = ($botBlocked?->listNamePrefix($member) ?? '') . $roles->displayNameWithBadge($member);
             $keyboard = $keyboard->addRow(
                 InlineKeyboardButton::make(
-                    text: $roles->displayNameWithBadge($member),
+                    text: $buttonLabel,
                     callback_data: 'bl:p:' . (int) $member['id'],
                 ),
             );
@@ -203,6 +208,7 @@ final class MembersAdminHandler
         int $ownerTelegramId,
         int $targetId,
         ?int $chatId = null,
+        ?BotBlockedPresenter $botBlocked = null,
     ): void {
         $target = $users->findById($targetId);
         if ($target === null) {
@@ -224,11 +230,13 @@ final class MembersAdminHandler
             isset($target['telegram_username']) ? (string) $target['telegram_username'] : null,
         );
 
+        $botBlockedLine = $botBlocked?->memberCardLine($target) ?? '';
         if (VoicePartRules::isConductor($target)) {
             $text = $texts->get('admin.member_card_leader', [
                 'name' => TelegramHtml::memberNameLink($target),
                 'profile_line' => $profile['profile_line'],
                 'telegram_id_line' => $profile['telegram_id_line'],
+                'bot_blocked_line' => $botBlockedLine,
                 'status' => TelegramHtml::escape($statusText),
             ]);
         } else {
@@ -239,6 +247,7 @@ final class MembersAdminHandler
                 'part' => TelegramHtml::escape($partLabel),
                 'profile_line' => $profile['profile_line'],
                 'telegram_id_line' => $profile['telegram_id_line'],
+                'bot_blocked_line' => $botBlockedLine,
                 'status' => TelegramHtml::escape($statusText),
             ]);
         }
@@ -282,6 +291,7 @@ final class MembersAdminHandler
         InteractiveMenuService $interactiveMenus,
         string $data,
         int $actorTelegramId,
+        ?BotBlockedPresenter $botBlocked = null,
     ): bool {
         if (!str_starts_with($data, 'bl:')) {
             return false;
@@ -297,7 +307,7 @@ final class MembersAdminHandler
         if ($data === 'bl:menu') {
             $bot->answerCallbackQuery();
             CallbackUi::clearKeyboard($bot);
-            self::openFilterUi($bot, $texts, $access, $actor, $interactiveMenus);
+            self::openFilterUi($bot, $texts, $access, $actor, $interactiveMenus, $botBlocked);
 
             return true;
         }
@@ -320,6 +330,8 @@ final class MembersAdminHandler
                 $actorTelegramId,
                 $filter,
                 (int) $m[2],
+                null,
+                $botBlocked,
             );
 
             return true;
@@ -334,14 +346,14 @@ final class MembersAdminHandler
             }
 
             $bot->answerCallbackQuery();
-            self::sendMemberList($bot, $texts, $users, $interactiveMenus, $actorTelegramId, $filter);
+            self::sendMemberList($bot, $texts, $users, $interactiveMenus, $actorTelegramId, $filter, 0, null, $botBlocked);
 
             return true;
         }
 
         if (preg_match('/^bl:p:(\d+)$/', $data, $m) === 1) {
             $bot->answerCallbackQuery();
-            self::sendMemberActions($bot, $texts, $users, $interactiveMenus, $actorTelegramId, (int) $m[1]);
+            self::sendMemberActions($bot, $texts, $users, $interactiveMenus, $actorTelegramId, (int) $m[1], null, $botBlocked);
 
             return true;
         }

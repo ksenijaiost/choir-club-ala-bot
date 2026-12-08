@@ -41,7 +41,7 @@ final class MaterialsTestDeps
             $materials,
             $service,
             new SongDeliveryService($materials, $songs, $texts, $service),
-            new MaterialNotificationService($users, $texts, $service, $outbound),
+            new MaterialNotificationService($config, $users, $texts, $service, $outbound),
             $texts,
             $interactiveMenus,
             AchievementServiceFactory::make($config, $pdo, $texts),

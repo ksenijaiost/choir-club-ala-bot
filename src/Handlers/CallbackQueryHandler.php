@@ -11,6 +11,8 @@ use App\Domain\VoicePart;
 use App\Repositories\RegistrationRepository;
 use App\Repositories\UserRepository;
 use App\Services\AccessControl;
+use App\Services\BotBlockedPresenter;
+use App\Services\BotBlockedService;
 use App\Services\AdminChatResolver;
 use App\Services\ErrorReportService;
 use App\Services\StatsPresenter;
@@ -24,6 +26,7 @@ use App\Telegram\NutgramOutbound;
 use App\Telegram\SafeTelegram;
 use App\Text\TextRepository;
 use SergiX44\Nutgram\Nutgram;
+use SergiX44\Nutgram\Telegram\Properties\ChatType;
 use SergiX44\Nutgram\Telegram\Properties\ParseMode;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardMarkup;
 use SergiX44\Nutgram\Telegram\Types\Message\Message;
@@ -52,8 +55,10 @@ final class CallbackQueryHandler
         StatsPresenter $statsPresenter,
         ?MemeDeps $memeDeps = null,
         ?ProfileIntroDeps $profileIntro = null,
+        ?BotBlockedService $botBlocked = null,
+        ?BotBlockedPresenter $botBlockedPresenter = null,
     ): void {
-        $bot->onCallbackQuery(function (Nutgram $bot) use ($texts, $config, $users, $registrations, $access, $blocks, $schedule, $attendance, $payments, $materials, $adminHistory, $adminChat, $broadcast, $programDeps, $interactiveMenus, $errorReports, $statsPresenter, $memeDeps, $profileIntro): void {
+        $bot->onCallbackQuery(function (Nutgram $bot) use ($texts, $config, $users, $registrations, $access, $blocks, $schedule, $attendance, $payments, $materials, $adminHistory, $adminChat, $broadcast, $programDeps, $interactiveMenus, $errorReports, $statsPresenter, $memeDeps, $profileIntro, $botBlocked, $botBlockedPresenter): void {
             $callback = $bot->callbackQuery();
             if ($callback === null) {
                 return;
@@ -67,6 +72,10 @@ final class CallbackQueryHandler
             $actorTelegramId = $callback->from?->id;
             if ($actorTelegramId === null) {
                 return;
+            }
+
+            if ($botBlocked !== null && $bot->chat()?->type === ChatType::PRIVATE) {
+                $botBlocked->clearByTelegramId($actorTelegramId);
             }
 
             if (str_starts_with($data, 'err:')) {
@@ -335,7 +344,7 @@ final class CallbackQueryHandler
             }
 
             if (str_starts_with($data, 'bl:')) {
-                MembersAdminHandler::handleCallback($bot, $texts, $users, $access, $blocks, $interactiveMenus, $data, $actorTelegramId);
+                MembersAdminHandler::handleCallback($bot, $texts, $users, $access, $blocks, $interactiveMenus, $data, $actorTelegramId, $botBlockedPresenter);
 
                 return;
             }

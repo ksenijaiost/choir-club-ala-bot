@@ -88,7 +88,7 @@ final class DeliveryRenderingTest extends TestCase
             TelegramDeliveryReason::codeFromThrowable(new TelegramException('Bad Request: chat not found', 400)),
         );
         self::assertStringContainsString(
-            'заблокирован',
+            'заблокировал',
             TelegramDeliveryReason::label($texts, TelegramDeliveryReason::BLOCKED),
         );
 

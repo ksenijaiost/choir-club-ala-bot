@@ -10,6 +10,7 @@ use App\Domain\UserRole;
 use App\Repositories\AttendanceMarkRepository;
 use App\Repositories\UserRepository;
 use App\Repositories\UserStreakAwardRepository;
+use App\Telegram\OutboundQuiet;
 use App\Telegram\TelegramOutbound;
 use App\Text\TextRepository;
 
@@ -185,13 +186,13 @@ final class AttendanceStreakService
             if ($this->memes !== null) {
                 $this->memes->sendWithText($telegramId, MemeSituation::STREAK_MILESTONE, $congrats);
             } else {
-                $this->outbound->sendMessage($telegramId, $congrats);
+                OutboundQuiet::sendMessage($this->outbound, $telegramId, $congrats);
             }
 
             $adminChat = $this->recipients->resolveOperationalChatId();
             if ($adminChat !== null) {
                 $part = VoicePartRules::partLabelForDisplay($this->texts, $user) ?? '—';
-                $this->outbound->sendMessage($adminChat, $this->texts->get('streak.admin_milestone', [
+                OutboundQuiet::sendMessage($this->outbound, $adminChat, $this->texts->get('streak.admin_milestone', [
                     'name' => (string) ($user['display_name'] ?? ''),
                     'part' => $part,
                     'n' => (string) $milestone,

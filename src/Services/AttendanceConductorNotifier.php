@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Text\TextRepository;
+use App\Telegram\OutboundQuiet;
 use App\Telegram\TelegramOutbound;
 
 final class AttendanceConductorNotifier
@@ -28,7 +29,8 @@ final class AttendanceConductorNotifier
         }
 
         $starts = new \DateTimeImmutable((string) $rehearsal['starts_at'], $tz);
-        $this->outbound->sendMessage(
+        OutboundQuiet::sendMessage(
+            $this->outbound,
             $conductorTg,
             $this->texts->get('absence.forward_reason', [
                 'name' => (string) ($user['display_name'] ?? ''),
@@ -51,7 +53,8 @@ final class AttendanceConductorNotifier
         }
 
         $starts = new \DateTimeImmutable((string) $rehearsal['starts_at'], $tz);
-        $this->outbound->sendMessage(
+        OutboundQuiet::sendMessage(
+            $this->outbound,
             $conductorTg,
             $this->texts->get('absence.changed_mind', [
                 'name' => (string) ($user['display_name'] ?? ''),
@@ -74,7 +77,8 @@ final class AttendanceConductorNotifier
         $partCode = (string) ($user['voice_part'] ?? '');
         $part = $partCode !== '' ? $this->texts->get('parts.' . $partCode) : '—';
 
-        $this->outbound->sendMessage(
+        OutboundQuiet::sendMessage(
+            $this->outbound,
             $chatId,
             $this->texts->get('checkin.changed_to_absent', [
                 'name' => (string) ($user['display_name'] ?? ''),
@@ -99,7 +103,8 @@ final class AttendanceConductorNotifier
         $partCode = (string) ($user['voice_part'] ?? '');
         $part = $partCode !== '' ? $this->texts->get('parts.' . $partCode) : '—';
 
-        $this->outbound->sendMessage(
+        OutboundQuiet::sendMessage(
+            $this->outbound,
             $conductorTg,
             $this->texts->get('absence.notify_conductor', [
                 'name' => (string) ($user['display_name'] ?? ''),

@@ -330,6 +330,7 @@ final class AdminChatCommandsTest extends TestCase
             $access,
             new MemberBlockService($users, new BlockEventRepository($pdo)),
             new InteractiveMenuService(new UserOpenMenuRepository($pdo)),
+            new \App\Services\BotBlockedPresenter($texts, $this->testConfig()),
         );
     }
 

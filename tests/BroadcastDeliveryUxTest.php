@@ -50,6 +50,42 @@ final class BroadcastDeliveryUxTest extends TestCase
 
     private const ADMIN_CHAT = -100_9210;
 
+    public function testAdminChatKindMenuLockedAfterTextChoice(): void
+    {
+        $deps = $this->buildDeps();
+        $texts = TextRepository::fromFile(dirname(__DIR__) . '/texts/ru.json');
+        $user = $deps['users']->findByTelegramId(self::CONDUCTOR_TG);
+        self::assertNotNull($user);
+        $access = new AccessControl($this->config(), new AdminChatResolver(new BotSettingsRepository($deps['pdo']), $this->config()));
+
+        $bot = $this->fakeGroupBot(self::CONDUCTOR_TG, self::ADMIN_CHAT);
+        $ctx = [
+            'step' => 'kind',
+            GroupFlowSession::CTX_CHAT => self::ADMIN_CHAT,
+            GroupFlowSession::CTX_OWNER => self::CONDUCTOR_TG,
+            'wizard_message_id' => 50,
+        ];
+        $deps['flows']->set(self::CONDUCTOR_TG, BroadcastWizardHandler::FLOW, $ctx);
+        $deps['handlerDeps']->interactiveMenus->recordOpen(self::CONDUCTOR_TG, self::ADMIN_CHAT, 50);
+        $this->hearAdminChatCallback($bot, self::CONDUCTOR_TG, 'bc:w:kt:t', 50);
+
+        BroadcastWizardHandler::handleCallback($bot, $deps['handlerDeps'], $access, $user, 'bc:w:kt:t');
+
+        $lockedText = $texts->get('broadcast.wizard_kind_locked_text');
+        $locked = false;
+        foreach ($bot->getRequestHistory() as $entry) {
+            $path = $entry['request']->getUri()->getPath();
+            if (!str_contains($path, 'editMessageText') && !str_contains($path, 'editMessageReplyMarkup')) {
+                continue;
+            }
+            $raw = (string) $entry['request']->getBody();
+            if (str_contains($raw, $lockedText)) {
+                $locked = true;
+            }
+        }
+        self::assertTrue($locked, 'kind menu should show locked title without active type buttons');
+    }
+
     public function testAdminChatBodyStepNoDuplicateHintMenu(): void
     {
         $deps = $this->buildDeps();

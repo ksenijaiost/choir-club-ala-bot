@@ -15,6 +15,7 @@ use App\Services\MemeService;
 use App\Services\PaymentPeriod;
 use App\Services\PaymentReminderTextService;
 use App\Services\PaymentTexts;
+use App\Telegram\OutboundQuiet;
 use App\Telegram\TelegramOutbound;
 use App\Text\TextRepository;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardButton;
@@ -79,7 +80,8 @@ final class PaymentReminderSecondJob
             }
 
             if ($this->payments->hasMemberClaim($row)) {
-                $this->outbound->sendMessage(
+                OutboundQuiet::sendMessage(
+                    $this->outbound,
                     (int) $user['telegram_id'],
                     $this->texts->get('payment.mismatch', $placeholders),
                 );
@@ -99,7 +101,7 @@ final class PaymentReminderSecondJob
                 if ($this->memes !== null) {
                     $this->memes->sendWithText($chatId, MemeSituation::PAYMENT_REMINDER, $message, $keyboard);
                 } else {
-                    $this->outbound->sendMessage($chatId, $message, $keyboard);
+                    OutboundQuiet::sendMessage($this->outbound, $chatId, $message, $keyboard);
                 }
             }
 

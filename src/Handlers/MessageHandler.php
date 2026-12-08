@@ -7,6 +7,7 @@ namespace App\Handlers;
 use App\Domain\UserStatus;
 use App\Repositories\UserRepository;
 use App\Services\AccessControl;
+use App\Services\BotBlockedService;
 use App\Services\ErrorReportService;
 use App\Services\UserIdentitySync;
 use App\Telegram\MenuKeyboard;
@@ -35,8 +36,9 @@ final class MessageHandler
         ?ErrorReportService $errorReports = null,
         ?MemeDeps $memeDeps = null,
         ?ProfileIntroDeps $profileIntro = null,
+        ?BotBlockedService $botBlocked = null,
     ): void {
-        $bot->onMessage(function (Nutgram $bot) use ($texts, $users, $access, $schedule, $attendance, $payments, $materials, $adminHistory, $adminChat, $broadcast, $programDeps, $errorReports, $memeDeps, $profileIntro): void {
+        $bot->onMessage(function (Nutgram $bot) use ($texts, $users, $access, $schedule, $attendance, $payments, $materials, $adminHistory, $adminChat, $broadcast, $programDeps, $errorReports, $memeDeps, $profileIntro, $botBlocked): void {
             if ($bot->message()?->text === null) {
                 return;
             }
@@ -49,6 +51,10 @@ final class MessageHandler
             $telegramId = $bot->userId();
             if ($telegramId === null) {
                 return;
+            }
+
+            if ($botBlocked !== null) {
+                $botBlocked->clearByTelegramId($telegramId);
             }
 
             UserIdentitySync::syncPrivilegedTelegramUser(

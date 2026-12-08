@@ -10,6 +10,7 @@ use App\Repositories\JobDeliveryRepository;
 use App\Repositories\UserRepository;
 use App\Services\ChoirWrappedService;
 use App\Services\VoicePartRules;
+use App\Telegram\OutboundQuiet;
 use App\Telegram\TelegramOutbound;
 
 final class MonthlyWrappedJob
@@ -56,7 +57,8 @@ final class MonthlyWrappedJob
             }
 
             $summary = $this->wrapped->buildMonthlyMemberSummary($user, $config, $prev['year'], $prev['month']);
-            $this->outbound->sendMessage(
+            OutboundQuiet::sendMessage(
+                $this->outbound,
                 (int) $user['telegram_id'],
                 $this->wrapped->formatMonthlyMemberMessage($summary),
             );

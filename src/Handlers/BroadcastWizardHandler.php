@@ -13,6 +13,8 @@ use App\Telegram\GroupFlowSession;
 use App\Telegram\InlineMenuHelper;
 use App\Telegram\MenuReplyHelper;
 use App\Telegram\SafeTelegram;
+use App\Telegram\TelegramApiErrors;
+use App\Telegram\TelegramApiRetry;
 use App\Telegram\TelegramHtml;
 use SergiX44\Nutgram\Nutgram;
 use SergiX44\Nutgram\Telegram\Properties\ParseMode;
@@ -136,6 +138,9 @@ final class BroadcastWizardHandler
             $ctx['kind'] = BroadcastRepository::KIND_TEXT;
             $ctx['step'] = 'body';
             $deps->flows->set($telegramId, self::FLOW, $ctx);
+            if (GroupFlowSession::isGroupContext($ctx)) {
+                self::lockKindSelectionMenu($bot, $deps, $telegramId, BroadcastRepository::KIND_TEXT);
+            }
             self::presentStep($bot, $deps, $telegramId);
 
             return true;
@@ -146,6 +151,9 @@ final class BroadcastWizardHandler
             $ctx['step'] = 'body';
             $ctx['options'] = [];
             $deps->flows->set($telegramId, self::FLOW, $ctx);
+            if (GroupFlowSession::isGroupContext($ctx)) {
+                self::lockKindSelectionMenu($bot, $deps, $telegramId, BroadcastRepository::KIND_POLL);
+            }
             self::presentStep($bot, $deps, $telegramId);
 
             return true;
@@ -660,6 +668,40 @@ final class BroadcastWizardHandler
         }
 
         return InlineMenuHelper::appendFooter($keyboard, $deps->texts, 'bc:w:cn');
+    }
+
+    private static function lockKindSelectionMenu(
+        Nutgram $bot,
+        BroadcastDeps $deps,
+        int $telegramId,
+        string $kind,
+    ): void {
+        $target = self::wizardMessageTarget($bot, $deps, $telegramId);
+        if ($target === null || (int) ($target['message_id'] ?? 0) <= 0) {
+            return;
+        }
+
+        $text = $kind === BroadcastRepository::KIND_POLL
+            ? $deps->texts->get('broadcast.wizard_kind_locked_poll')
+            : $deps->texts->get('broadcast.wizard_kind_locked_text');
+        $emptyKeyboard = InlineKeyboardMarkup::make();
+        $chatId = (int) $target['chat_id'];
+        $messageId = (int) $target['message_id'];
+
+        try {
+            TelegramApiRetry::run(static function () use ($bot, $chatId, $messageId, $text, $emptyKeyboard): mixed {
+                return $bot->editMessageText(
+                    text: $text,
+                    chat_id: $chatId,
+                    message_id: $messageId,
+                    reply_markup: $emptyKeyboard,
+                );
+            });
+        } catch (\Throwable $e) {
+            if (!TelegramApiErrors::isMessageNotModified($e)) {
+                SafeTelegram::deleteMessage($bot, $chatId, $messageId);
+            }
+        }
     }
 
     /**

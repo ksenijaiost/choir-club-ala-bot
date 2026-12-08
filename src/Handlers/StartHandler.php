@@ -8,6 +8,7 @@ use App\Domain\UserRole;
 use App\Domain\UserStatus;
 use App\Repositories\UserRepository;
 use App\Services\AccessControl;
+use App\Services\BotBlockedService;
 use App\Services\UserIdentitySync;
 use App\Telegram\InteractiveMenuService;
 use App\Telegram\MenuKeyboard;
@@ -23,11 +24,16 @@ final class StartHandler
         UserRepository $users,
         AccessControl $access,
         InteractiveMenuService $interactiveMenus,
+        ?BotBlockedService $botBlocked = null,
     ): void {
-        $bot->onCommand('start', function (Nutgram $bot) use ($texts, $users, $access, $interactiveMenus): void {
+        $bot->onCommand('start', function (Nutgram $bot) use ($texts, $users, $access, $interactiveMenus, $botBlocked): void {
             $telegramId = $bot->userId();
             if ($telegramId === null) {
                 return;
+            }
+
+            if ($botBlocked !== null) {
+                $botBlocked->clearByTelegramId($telegramId);
             }
 
             $displayName = trim($bot->user()?->first_name ?? '');
