@@ -48,6 +48,7 @@ final class PrivateChatBotCommands
             BotCommand::make($texts->get('commands.programs'), $texts->get('commands.desc_programs')),
             BotCommand::make($texts->get('commands.programs_edit'), $texts->get('commands.desc_programs_edit')),
             BotCommand::make($texts->get('commands.intro'), $texts->get('commands.desc_intro')),
+            BotCommand::make($texts->get('commands.choir'), $texts->get('commands.desc_choir')),
         ];
     }
 
@@ -58,6 +59,7 @@ final class PrivateChatBotCommands
     {
         $commands = self::memberCommands($texts);
         $commands[] = BotCommand::make($texts->get('commands.lists'), $texts->get('commands.desc_lists'));
+        $commands[] = BotCommand::make($texts->get('commands.choirinfo'), $texts->get('commands.desc_choirinfo'));
 
         return $commands;
     }

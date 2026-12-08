@@ -24,6 +24,7 @@ final class AdminChatBotCommands
             BotCommand::make($texts->get('admin_chat.cmd_polls'), $texts->get('admin_chat.cmd_desc_polls')),
             BotCommand::make($texts->get('admin_chat.cmd_stats'), $texts->get('admin_chat.cmd_desc_stats')),
             BotCommand::make($texts->get('commands.lists'), $texts->get('commands.desc_lists')),
+            BotCommand::make($texts->get('commands.choirinfo'), $texts->get('commands.desc_choirinfo')),
         ];
 
         $scope = BotCommandScopeChat::make(chat_id: $adminChatId);

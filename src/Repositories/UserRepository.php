@@ -531,7 +531,6 @@ final class UserRepository
             $sql = 'SELECT DISTINCT u.* FROM users u
                 LEFT JOIN user_profile_photos p ON p.user_id = u.id
                 WHERE u.status = ?
-                  AND u.role != ?
                   AND u.id != ?
                   AND (
                     (u.real_first_name IS NOT NULL AND TRIM(u.real_first_name) != \'\')
@@ -543,7 +542,6 @@ final class UserRepository
         } else {
             $sql = 'SELECT DISTINCT u.* FROM users u
                 WHERE u.status = ?
-                  AND u.role != ?
                   AND u.id != ?
                   AND (
                     (u.real_first_name IS NOT NULL AND TRIM(u.real_first_name) != \'\')
@@ -555,7 +553,28 @@ final class UserRepository
         }
 
         $stmt = $this->pdo->prepare($sql);
-        $stmt->execute([UserStatus::ACTIVE, UserRole::CONDUCTOR, $excludeUserId]);
+        $stmt->execute([UserStatus::ACTIVE, $excludeUserId]);
+
+        return $stmt->fetchAll(\PDO::FETCH_ASSOC) ?: [];
+    }
+
+    /**
+     * Активные участники хора для поиска и списков в разделе «Наш хор».
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function listActiveDirectoryMembers(): array
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT * FROM users WHERE status = ? AND role IN (?, ?, ?, ?) ORDER BY display_name ASC'
+        );
+        $stmt->execute([
+            UserStatus::ACTIVE,
+            UserRole::MEMBER,
+            UserRole::ADMIN,
+            UserRole::OWNER,
+            UserRole::CONDUCTOR,
+        ]);
 
         return $stmt->fetchAll(\PDO::FETCH_ASSOC) ?: [];
     }

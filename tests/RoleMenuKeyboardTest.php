@@ -36,7 +36,7 @@ final class RoleMenuKeyboardTest extends TestCase
                     $texts->get('menu.about_bot'),
                     $texts->get('menu.payment'),
                     $texts->get('menu.daily_meme'),
-                    $texts->get('menu.daily_intro'),
+                    $texts->get('menu.our_choir'),
                 ],
             ],
             'admin' => [
@@ -58,7 +58,7 @@ final class RoleMenuKeyboardTest extends TestCase
                     $texts->get('menu.participant_lists'),
                     $texts->get('menu.memes'),
                     $texts->get('menu.daily_meme'),
-                    $texts->get('menu.daily_intro'),
+                    $texts->get('menu.our_choir'),
                 ],
             ],
             'conductor' => [
@@ -83,7 +83,7 @@ final class RoleMenuKeyboardTest extends TestCase
                     $texts->get('menu.participant_lists'),
                     $texts->get('menu.memes'),
                     $texts->get('menu.daily_meme'),
-                    $texts->get('menu.daily_intro'),
+                    $texts->get('menu.our_choir'),
                 ],
             ],
             'owner' => [
@@ -112,7 +112,7 @@ final class RoleMenuKeyboardTest extends TestCase
                     $texts->get('menu.participant_lists'),
                     $texts->get('menu.memes'),
                     $texts->get('menu.daily_meme'),
-                    $texts->get('menu.daily_intro'),
+                    $texts->get('menu.our_choir'),
                 ],
             ],
         ];

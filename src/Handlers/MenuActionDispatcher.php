@@ -31,6 +31,7 @@ final class MenuActionDispatcher
         ?ProgramDeps $programDeps,
         ?MemeDeps $memeDeps,
         ?ProfileIntroDeps $profileIntro,
+        ?ChoirSectionDeps $choir,
         array $user,
         string $text,
     ): bool {
@@ -152,8 +153,8 @@ final class MenuActionDispatcher
             return true;
         }
 
-        if ($text === $texts->get('menu.daily_intro') && $profileIntro !== null) {
-            IntroDayHandler::deliver($bot, $profileIntro, $user);
+        if ($text === $texts->get('menu.our_choir') && $choir !== null) {
+            ChoirSectionHandler::openHome($bot, $choir, $user);
 
             return true;
         }

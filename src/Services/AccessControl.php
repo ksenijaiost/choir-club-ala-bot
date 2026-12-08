@@ -169,6 +169,16 @@ final class AccessControl
     }
 
     /**
+     * История и факты о хоре — как у материалов: owner, помощник, дирижёр.
+     *
+     * @param array<string, mixed> $user
+     */
+    public function canManageChoirInfo(array $user): bool
+    {
+        return $this->canUploadMaterials($user);
+    }
+
+    /**
      * Рассылки и опросы — дирижёр, владелица и помощники.
      *
      * @param array<string, mixed> $user

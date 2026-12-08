@@ -13,6 +13,9 @@ use App\Repositories\RehearsalRsvpRepository;
 use App\Repositories\CheckInSessionRepository;
 use App\Repositories\BlockEventRepository;
 use App\Repositories\MemberEventRepository;
+use App\Repositories\ChoirInfoRepository;
+use App\Repositories\ChoirFactRepository;
+use App\Repositories\ChoirFactSeenRepository;
 use App\Repositories\BotSettingsRepository;
 use App\Repositories\MaterialRepository;
 use App\Repositories\MemeRepository;
@@ -67,6 +70,8 @@ use App\Services\ProgramDeliveryService;
 use App\Services\ProgramMessageBuilder;
 use App\Services\PaymentTexts;
 use App\Services\IntroDayService;
+use App\Services\ChoirMemberSearchService;
+use App\Services\ChoirFactPickerService;
 use App\Services\ParticipantListService;
 use App\Services\ProfileBirthdayFormatter;
 use App\Services\ProfileCardService;
@@ -374,6 +379,19 @@ final class HandlerRegistry
             $jobDeliveries,
         );
 
+        $choirInfoRepo = new ChoirInfoRepository($pdo);
+        $choirFactsRepo = new ChoirFactRepository($pdo);
+        $choirFactSeenRepo = new ChoirFactSeenRepository($pdo);
+        $choirSection = new ChoirSectionDeps(
+            $profileIntro,
+            $choirInfoRepo,
+            $choirFactsRepo,
+            $choirFactSeenRepo,
+            new ChoirMemberSearchService($users, $texts),
+            new ChoirFactPickerService($choirFactsRepo, $choirFactSeenRepo),
+            $userActions,
+        );
+
         MyChatMemberHandler::register($bot, $botBlocked);
 
         CallbackQueryHandler::register(
@@ -399,6 +417,7 @@ final class HandlerRegistry
             $statsPresenter,
             $memeDeps,
             $profileIntro,
+            $choirSection,
             $botBlocked,
             $botBlockedPresenter,
         );
@@ -409,6 +428,8 @@ final class HandlerRegistry
         ChatIdCommandHandler::register($bot, $texts, $access, $users);
         DailyMemeCommandHandler::register($bot, $texts, $users, $dailyMeme);
         IntroDayHandler::register($bot, $profileIntro);
+        ChoirSectionHandler::register($bot, $choirSection);
+        ChoirInfoAdminHandler::register($bot, $choirSection);
         ProfilePhotoMessageHandler::register($bot, $profileIntro);
         ParticipantListsCommandHandler::register($bot, $profileIntro, $access, $users);
         MemeDaySettingsAdminHandler::register($bot, $memeDeps, $access);
@@ -447,8 +468,9 @@ final class HandlerRegistry
             $programDeps,
             $memeDeps,
             $profileIntro,
+            $choirSection,
         );
         ProgramCommandHandler::register($bot, $programDeps, $access, $users);
-        MessageHandler::register($bot, $texts, $users, $access, $schedule, $attendance, $paymentDeps, $materials, $adminHistory, $adminChat, $broadcast, $programDeps, $errorReports, $memeDeps, $profileIntro, $botBlocked);
+        MessageHandler::register($bot, $texts, $users, $access, $schedule, $attendance, $paymentDeps, $materials, $adminHistory, $adminChat, $broadcast, $programDeps, $errorReports, $memeDeps, $profileIntro, $choirSection, $botBlocked);
     }
 }

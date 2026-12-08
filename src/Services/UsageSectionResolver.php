@@ -92,6 +92,8 @@ final class UsageSectionResolver
             'menu.broadcasts_list' => 'broadcast',
             'menu.member_programs' => 'programs',
             'menu.programs' => 'programs',
+            'menu.our_choir' => 'our_choir',
+            'menu.daily_meme' => 'daily_meme',
         ];
 
         foreach ($map as $key => $section) {
@@ -156,6 +158,9 @@ final class UsageSectionResolver
         }
         if (str_starts_with($data, 'bc:')) {
             return 'broadcast';
+        }
+        if (str_starts_with($data, 'chr:')) {
+            return 'our_choir';
         }
         if (str_starts_with($data, 'prf:')) {
             return 'profile';
