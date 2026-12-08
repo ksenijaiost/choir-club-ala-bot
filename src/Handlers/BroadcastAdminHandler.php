@@ -8,6 +8,7 @@ use App\Repositories\BroadcastRepository;
 use App\Services\AccessControl;
 use App\Telegram\CallbackUi;
 use App\Telegram\InlineMenuHelper;
+use App\Telegram\OutboundQuiet;
 use App\Telegram\SafeTelegram;
 use SergiX44\Nutgram\Nutgram;
 use SergiX44\Nutgram\Telegram\Properties\ParseMode;
@@ -261,7 +262,7 @@ final class BroadcastAdminHandler
             }
 
             if ($needsNotify) {
-                $deps->outbound->sendMessage($telegramId, $notifyText);
+                OutboundQuiet::sendMessage($deps->outbound, $telegramId, $notifyText);
             }
         }
     }

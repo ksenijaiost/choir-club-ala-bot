@@ -16,6 +16,7 @@ use App\Repositories\UserRepository;
 use App\Services\AttendanceService;
 use App\Services\MemeService;
 use App\Services\ScheduleTime;
+use App\Telegram\OutboundQuiet;
 use App\Telegram\TelegramOutbound;
 use App\Text\TextRepository;
 
@@ -83,7 +84,7 @@ final class CheckinCloseJob
                     if ($this->memes !== null && $result->appendMemeSituation !== null) {
                         $this->memes->sendWithText($chatId, $result->appendMemeSituation, $result->appendLine);
                     } else {
-                        $this->outbound->sendMessage($chatId, $result->appendLine);
+                        OutboundQuiet::sendMessage($this->outbound, $chatId, $result->appendLine);
                     }
                 }
                 $marksCreated++;

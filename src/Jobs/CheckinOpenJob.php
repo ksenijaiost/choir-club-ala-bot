@@ -15,6 +15,7 @@ use App\Repositories\RehearsalRepository;
 use App\Repositories\UserRepository;
 use App\Services\AttendanceMessageFactory;
 use App\Services\ScheduleTime;
+use App\Telegram\OutboundQuiet;
 use App\Telegram\TelegramOutbound;
 use App\Text\TextRepository;
 
@@ -63,7 +64,7 @@ final class CheckinOpenJob
                 }
 
                 $chatId = (int) $user['telegram_id'];
-                $messageId = $this->outbound->sendMessage($chatId, $text, $keyboard);
+                $messageId = OutboundQuiet::sendMessage($this->outbound, $chatId, $text, $keyboard);
                 if ($messageId !== null) {
                     $this->prompts->save($rehearsalId, $userId, $chatId, $messageId);
                 }

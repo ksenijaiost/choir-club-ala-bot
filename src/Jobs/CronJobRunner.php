@@ -24,6 +24,7 @@ use App\Services\MemeService;
 use App\Services\AttendanceMessageFactory;
 use App\Services\AttendanceService;
 use App\Services\ConsecutiveUnexcusedRecalculator;
+use App\Services\BotBlockedService;
 use App\Services\MemberBlockService;
 use App\Services\AdminChatResolver;
 use App\Services\NotificationRecipientResolver;
@@ -35,6 +36,7 @@ use App\Repositories\BlockEventRepository;
 use App\Services\ScheduleGenerator;
 use App\Telegram\NutgramMemeMediaOutbound;
 use App\Telegram\NutgramOutbound;
+use App\Telegram\TrackingTelegramOutbound;
 use App\Telegram\SilentMemeMediaOutbound;
 use App\Telegram\TelegramOutbound;
 use App\Text\TextRepository;
@@ -81,7 +83,8 @@ final class CronJobRunner
             return $result;
         }
 
-        $outbound = new NutgramOutbound($bot);
+        $botBlocked = new BotBlockedService($users);
+        $outbound = new TrackingTelegramOutbound(new NutgramOutbound($bot), $botBlocked);
         $messages = new AttendanceMessageFactory($texts);
         $marks = new AttendanceMarkRepository($pdo);
         $sessions = new CheckInSessionRepository($pdo);

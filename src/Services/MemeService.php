@@ -6,6 +6,7 @@ namespace App\Services;
 
 use App\Repositories\MemeRepository;
 use App\Telegram\MemeMediaOutbound;
+use App\Telegram\OutboundQuiet;
 use App\Telegram\TelegramOutbound;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardMarkup;
 
@@ -28,7 +29,7 @@ final class MemeService
     ): void {
         $meme = $this->memes->pickRandom($situation);
         if ($meme === null) {
-            $this->textOutbound->sendMessage($chatId, $text, $keyboard);
+            OutboundQuiet::sendMessage($this->textOutbound, $chatId, $text, $keyboard);
 
             return;
         }
@@ -36,12 +37,12 @@ final class MemeService
         try {
             if (mb_strlen($text) > self::CAPTION_MAX) {
                 $this->sendMedia($chatId, $meme, null, null);
-                $this->textOutbound->sendMessage($chatId, $text, $keyboard);
+                OutboundQuiet::sendMessage($this->textOutbound, $chatId, $text, $keyboard);
             } else {
                 $this->sendMedia($chatId, $meme, $text, $keyboard);
             }
         } catch (\Throwable) {
-            $this->textOutbound->sendMessage($chatId, $text, $keyboard);
+            OutboundQuiet::sendMessage($this->textOutbound, $chatId, $text, $keyboard);
         }
     }
 

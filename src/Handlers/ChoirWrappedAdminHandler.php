@@ -8,6 +8,7 @@ use App\Services\AccessControl;
 use App\Services\AdminChatResolver;
 use App\Telegram\CallbackUi;
 use App\Telegram\InlineMenuHelper;
+use App\Telegram\OutboundQuiet;
 use App\Telegram\TelegramOutbound;
 use SergiX44\Nutgram\Nutgram;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardButton;
@@ -158,7 +159,8 @@ final class ChoirWrappedAdminHandler
                 $period['year2'],
                 $period['month2'],
             );
-            $outbound->sendMessage(
+            OutboundQuiet::sendMessage(
+                $outbound,
                 (int) $user['telegram_id'],
                 $deps->wrapped->formatPeriodMemberMessage($memberSummary),
             );
@@ -167,7 +169,7 @@ final class ChoirWrappedAdminHandler
 
         $chatId = $adminChat->resolvedIdAsInt();
         if ($chatId !== null) {
-            $outbound->sendMessage($chatId, $adminText);
+            OutboundQuiet::sendMessage($outbound, $chatId, $adminText);
         }
 
         $keyboard = InlineMenuHelper::appendFooter(InlineKeyboardMarkup::make(), $deps->texts, 'atd:');

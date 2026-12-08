@@ -18,6 +18,7 @@ use App\Repositories\PaymentRecordRepository;
 use App\Repositories\ProgramRepository;
 use App\Repositories\UserAchievementRepository;
 use App\Repositories\UserRepository;
+use App\Telegram\OutboundQuiet;
 use App\Telegram\TelegramOutbound;
 use App\Text\TextRepository;
 
@@ -53,7 +54,7 @@ final class AchievementService
         $badge = $this->texts->get(SecretAchievements::badgeKey($code));
         $title = $this->texts->get(SecretAchievements::titleKey($code));
         $reveal = $this->texts->get(SecretAchievements::revealKey($code));
-        $this->outbound->sendMessage($telegramId, $this->texts->get('achievements.secret.unlocked', [
+        OutboundQuiet::sendMessage($this->outbound, $telegramId, $this->texts->get('achievements.secret.unlocked', [
             'badge' => $badge,
             'title' => $title,
             'reveal' => $reveal,

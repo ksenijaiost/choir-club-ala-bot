@@ -7,6 +7,7 @@ namespace App\Telegram;
 use SergiX44\Nutgram\Nutgram;
 use SergiX44\Nutgram\Telegram\Properties\ParseMode;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardMarkup;
+use SergiX44\Nutgram\Telegram\Types\Message\LinkPreviewOptions;
 
 final class NutgramOutbound implements TelegramOutbound
 {
@@ -21,14 +22,23 @@ final class NutgramOutbound implements TelegramOutbound
         ?ParseMode $parseMode = null,
         bool $disableLinkPreview = false,
     ): ?int {
-        $message = SafeTelegram::sendMessage(
-            $this->bot,
-            $text,
+        $linkPreview = $disableLinkPreview ? LinkPreviewOptions::make(is_disabled: true) : null;
+
+        $message = TelegramApiRetry::run(function () use (
             $chatId,
+            $text,
             $replyMarkup,
             $parseMode,
-            $disableLinkPreview,
-        );
+            $linkPreview,
+        ): mixed {
+            return $this->bot->sendMessage(
+                text: $text,
+                chat_id: $chatId,
+                reply_markup: $replyMarkup,
+                parse_mode: $parseMode,
+                link_preview_options: $linkPreview,
+            );
+        });
 
         return $message?->message_id;
     }

@@ -9,6 +9,7 @@ use App\Config;
 use App\Repositories\JobDeliveryRepository;
 use App\Services\AdminChatResolver;
 use App\Services\PartBattleService;
+use App\Telegram\OutboundQuiet;
 use App\Telegram\TelegramOutbound;
 
 final class PartBattleMonthlyJob
@@ -52,7 +53,7 @@ final class PartBattleMonthlyJob
             return ['sent' => false, 'skipped_no_chat' => true];
         }
 
-        $this->outbound->sendMessage($adminChatId, $this->partBattle->formatCronMessage($result));
+        OutboundQuiet::sendMessage($this->outbound, $adminChatId, $this->partBattle->formatCronMessage($result));
 
         return ['sent' => true];
     }

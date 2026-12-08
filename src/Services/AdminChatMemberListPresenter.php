@@ -17,6 +17,7 @@ final class AdminChatMemberListPresenter
         private readonly UserRepository $users,
         private readonly TextRepository $texts,
         private readonly UserRolePresenter $roles,
+        private readonly ?BotBlockedPresenter $botBlocked = null,
     ) {
     }
 
@@ -141,8 +142,10 @@ final class AdminChatMemberListPresenter
             ]));
         }
 
+        $name = ($this->botBlocked?->listNamePrefix($user) ?? '') . TelegramHtml::memberNameLink($user);
+
         return $this->texts->get('admin_chat.members_line', [
-            'name' => TelegramHtml::memberNameLink($user),
+            'name' => $name,
             'username' => TelegramHtml::memberUsernameSuffix($user),
             'role' => $roleSuffix,
         ]);

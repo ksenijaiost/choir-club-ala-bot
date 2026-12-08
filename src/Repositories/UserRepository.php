@@ -577,4 +577,22 @@ final class UserRepository
 
         return $stmt->fetchAll() ?: [];
     }
+
+    public function setBotBlockedAt(int $userId, ?\DateTimeInterface $at = null): void
+    {
+        $stamp = $at ?? new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
+        $value = $stamp->format('Y-m-d H:i:s');
+        $stmt = $this->pdo->prepare(
+            'UPDATE users SET bot_blocked_at = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?'
+        );
+        $stmt->execute([$value, $userId]);
+    }
+
+    public function clearBotBlockedAt(int $userId): void
+    {
+        $stmt = $this->pdo->prepare(
+            'UPDATE users SET bot_blocked_at = NULL, updated_at = CURRENT_TIMESTAMP WHERE id = ?'
+        );
+        $stmt->execute([$userId]);
+    }
 }

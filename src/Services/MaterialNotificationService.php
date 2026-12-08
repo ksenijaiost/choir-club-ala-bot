@@ -8,6 +8,8 @@ use App\Domain\MaterialType;
 use App\Domain\UserRole;
 use App\Domain\VoicePart;
 use App\Repositories\UserRepository;
+use App\Support\ErrorLog;
+use App\Config;
 use App\Telegram\TelegramApiErrors;
 use App\Telegram\TelegramApiRetry;
 use App\Telegram\TelegramOutbound;
@@ -21,6 +23,7 @@ final class MaterialNotificationService
     private const PAUSE_MICROSECONDS = 100_000;
 
     public function __construct(
+        private readonly Config $config,
         private readonly UserRepository $users,
         private readonly TextRepository $texts,
         private readonly MaterialsService $materials,
@@ -220,11 +223,16 @@ final class MaterialNotificationService
             }
 
             if (TelegramApiErrors::isRecipientUnreachable($e)) {
-                error_log('[material-notify] skip chat_id=' . $telegramId . ': ' . $e->getMessage());
+                ErrorLog::note($this->config, 'material notify failed: ' . $e->getMessage(), [
+                    'telegram_id' => $telegramId,
+                ]);
 
                 return false;
             }
 
+            ErrorLog::note($this->config, 'material notify failed: ' . $e->getMessage(), [
+                'telegram_id' => $telegramId,
+            ]);
             error_log('[material-notify] send failed chat_id=' . $telegramId . ': ' . $e->getMessage());
         } catch (\Throwable $e) {
             if (TelegramApiErrors::isVoiceMessagesForbidden($e)) {
@@ -232,11 +240,16 @@ final class MaterialNotificationService
             }
 
             if (TelegramApiErrors::isRecipientUnreachable($e)) {
-                error_log('[material-notify] skip chat_id=' . $telegramId . ': ' . $e->getMessage());
+                ErrorLog::note($this->config, 'material notify failed: ' . $e->getMessage(), [
+                    'telegram_id' => $telegramId,
+                ]);
 
                 return false;
             }
 
+            ErrorLog::note($this->config, 'material notify failed: ' . $e->getMessage(), [
+                'telegram_id' => $telegramId,
+            ]);
             error_log('[material-notify] send failed chat_id=' . $telegramId . ': ' . $e->getMessage());
         }
 

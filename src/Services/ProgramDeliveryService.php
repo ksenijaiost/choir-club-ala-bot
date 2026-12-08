@@ -6,6 +6,7 @@ namespace App\Services;
 
 use App\Clock;
 use App\Config;
+use App\Support\ErrorLog;
 use App\Repositories\ProgramNotifyDeliveryRepository;
 use App\Repositories\ProgramRepository;
 use App\Repositories\UserRepository;
@@ -143,6 +144,9 @@ final class ProgramDeliveryService
             return TelegramDeliveryReason::OTHER;
         } catch (\Throwable $e) {
             $code = TelegramDeliveryReason::codeFromThrowable($e);
+            ErrorLog::note($this->config, 'program delivery failed: ' . $e->getMessage(), [
+                'telegram_id' => $telegramId,
+            ]);
             error_log('[program-notify] send failed chat_id=' . $telegramId . ': ' . $e->getMessage());
 
             return $code;

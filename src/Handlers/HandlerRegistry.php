@@ -48,6 +48,8 @@ use App\Services\ConsecutiveUnexcusedRecalculator;
 use App\Services\RehearsalRsvpNudgeService;
 use App\Services\RehearsalRsvpStatusPresenter;
 use App\Services\RehearsalRsvpStatusService;
+use App\Services\BotBlockedPresenter;
+use App\Services\BotBlockedService;
 use App\Services\BroadcastDeliveryService;
 use App\Services\BroadcastKeyboardBuilder;
 use App\Services\BroadcastMessageComposer;
@@ -74,6 +76,7 @@ use App\Services\SchedulePresenter;
 use App\Telegram\InteractiveMenuService;
 use App\Telegram\NutgramMemeMediaOutbound;
 use App\Telegram\NutgramOutbound;
+use App\Telegram\TrackingTelegramOutbound;
 use App\Text\TextRepository;
 use SergiX44\Nutgram\Nutgram;
 
@@ -137,7 +140,9 @@ final class HandlerRegistry
         );
 
         $marks = new AttendanceMarkRepository($pdo);
-        $outbound = new NutgramOutbound($bot);
+        $botBlocked = new BotBlockedService($users);
+        $botBlockedPresenter = new BotBlockedPresenter($texts, $config);
+        $outbound = new TrackingTelegramOutbound(new NutgramOutbound($bot), $botBlocked);
         $memeRepo = new MemeRepository($pdo);
         $memeMedia = new NutgramMemeMediaOutbound($bot);
         $memes = new MemeService($memeRepo, $memeMedia, $outbound);
@@ -196,7 +201,7 @@ final class HandlerRegistry
             $materialRepo,
             $materialsService,
             new SongDeliveryService($materialRepo, $songRepo, $texts, $materialsService),
-            new MaterialNotificationService($users, $texts, $materialsService, $outbound),
+            new MaterialNotificationService($config, $users, $texts, $materialsService, $outbound),
             $texts,
             $interactiveMenus,
             $achievements,
@@ -358,6 +363,8 @@ final class HandlerRegistry
             $jobDeliveries,
         );
 
+        MyChatMemberHandler::register($bot, $botBlocked);
+
         CallbackQueryHandler::register(
             $bot,
             $texts,
@@ -379,6 +386,8 @@ final class HandlerRegistry
             $statsPresenter,
             $memeDeps,
             $profileIntro,
+            $botBlocked,
+            $botBlockedPresenter,
         );
         MaterialsAdminChatHandler::register($bot, $texts, $access, $materials, $programDeps, $broadcast, $memeDeps);
         MemesChatHandler::register($bot, $memeDeps, $access, $users);
@@ -392,10 +401,10 @@ final class HandlerRegistry
         MemeDaySettingsAdminHandler::register($bot, $memeDeps, $access);
         AdminChatCommandHandler::register($bot, $texts, $access, $users, $songRepo, $materialRepo, $materials, $programRepo, $programDelivery);
         ErrorReportHandler::register($bot, $texts, $users, $access, $flows, $errorReports);
-        StartHandler::register($bot, $texts, $users, $access, $interactiveMenus);
+        StartHandler::register($bot, $texts, $users, $access, $interactiveMenus, $botBlocked);
         ConductorAdminHandler::register($bot, $texts, $users, $access, $interactiveMenus);
         HelpersAdminHandler::register($bot, $texts, $users, $access, $interactiveMenus);
-        MembersAdminHandler::register($bot, $texts, $users, $access, $blockService, $interactiveMenus);
+        MembersAdminHandler::register($bot, $texts, $users, $access, $blockService, $interactiveMenus, $botBlockedPresenter);
         BroadcastCommandHandler::register($bot, $broadcast, $access, $users);
         RehearsalRsvpCommandHandler::register($bot, $attendance, $access, $users);
         StatsCommandHandler::register($bot, $texts, $users, $access, $statsPresenter);
@@ -416,6 +425,6 @@ final class HandlerRegistry
             $profileIntro,
         );
         ProgramCommandHandler::register($bot, $programDeps, $access, $users);
-        MessageHandler::register($bot, $texts, $users, $access, $schedule, $attendance, $paymentDeps, $materials, $adminHistory, $adminChat, $broadcast, $programDeps, $errorReports, $memeDeps, $profileIntro);
+        MessageHandler::register($bot, $texts, $users, $access, $schedule, $attendance, $paymentDeps, $materials, $adminHistory, $adminChat, $broadcast, $programDeps, $errorReports, $memeDeps, $profileIntro, $botBlocked);
     }
 }

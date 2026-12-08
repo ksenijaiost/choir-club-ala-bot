@@ -299,7 +299,7 @@ final class MaterialNotificationServiceTest extends TestCase
         $materials = new MaterialRepository($pdo);
         $service = new MaterialsService($materials, $songs, $texts);
         $outbound ??= new RecordingTelegramOutbound();
-        $notifier = new MaterialNotificationService($users, $texts, $service, $outbound);
+        $notifier = new MaterialNotificationService($config, $users, $texts, $service, $outbound);
 
         return [
             'users' => $users,

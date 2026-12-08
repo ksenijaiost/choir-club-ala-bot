@@ -7,6 +7,7 @@ namespace App\Services;
 use App\Domain\MemeSituation;
 use App\Domain\UserRole;
 use App\Repositories\UserRepository;
+use App\Telegram\OutboundQuiet;
 use App\Telegram\TelegramOutbound;
 use App\Text\TextRepository;
 
@@ -51,7 +52,8 @@ final class AttendanceDiscipline
 
             $conductorTg = $this->recipients->resolveTelegramId();
             if ($conductorTg !== null) {
-                $this->outbound->sendMessage(
+                OutboundQuiet::sendMessage(
+                    $this->outbound,
                     $conductorTg,
                     $this->texts->get('discipline.expelled_notify_conductor', [
                         'name' => $name,
@@ -93,6 +95,6 @@ final class AttendanceDiscipline
             return;
         }
 
-        $this->outbound->sendMessage($telegramId, $text);
+        OutboundQuiet::sendMessage($this->outbound, $telegramId, $text);
     }
 }

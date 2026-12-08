@@ -14,6 +14,7 @@ use App\Domain\MemeSituation;
 use App\Services\MemeService;
 use App\Services\PaymentPeriod;
 use App\Services\PaymentReminderTextService;
+use App\Telegram\OutboundQuiet;
 use App\Telegram\TelegramOutbound;
 use App\Text\TextRepository;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardButton;
@@ -83,7 +84,7 @@ final class PaymentReminderFirstJob
             if ($this->memes !== null) {
                 $this->memes->sendWithText($chatId, MemeSituation::PAYMENT_REMINDER, $message, $keyboard);
             } else {
-                $this->outbound->sendMessage($chatId, $message, $keyboard);
+                OutboundQuiet::sendMessage($this->outbound, $chatId, $message, $keyboard);
             }
             $sent++;
         }
