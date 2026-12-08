@@ -424,4 +424,12 @@ final class MaterialRepository
 
         return $rows;
     }
+
+    public function reassignUploader(int $fromUserId, int $toUserId): void
+    {
+        $stmt = $this->pdo->prepare(
+            'UPDATE materials SET uploaded_by_user_id = ? WHERE uploaded_by_user_id = ?'
+        );
+        $stmt->execute([$toUserId, $fromUserId]);
+    }
 }

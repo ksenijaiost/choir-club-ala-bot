@@ -323,14 +323,26 @@ final class AdminChatCommandsTest extends TestCase
             new InteractiveMenuService(new UserOpenMenuRepository($pdo)),
         );
         AdminChatCommandHandler::register($bot, $texts, $access, $users, $songs, $materials, $handlerDeps);
+        $config = $this->testConfig();
+        $programRepo = new \App\Repositories\ProgramRepository($pdo);
         MembersAdminHandler::register(
             $bot,
             $texts,
+            $config,
             $users,
             $access,
             new MemberBlockService($users, new BlockEventRepository($pdo)),
+            new \App\Services\MemberExclusionService(
+                $users,
+                new \App\Repositories\MemberEventRepository($pdo),
+                new \App\Repositories\BroadcastRepository($pdo),
+                $programRepo,
+                $materials,
+                new \App\Repositories\UserProfilePhotoRepository($pdo),
+            ),
+            new \App\Repositories\UserActionRepository($pdo),
             new InteractiveMenuService(new UserOpenMenuRepository($pdo)),
-            new \App\Services\BotBlockedPresenter($texts, $this->testConfig()),
+            new \App\Services\BotBlockedPresenter($texts, $config),
         );
     }
 

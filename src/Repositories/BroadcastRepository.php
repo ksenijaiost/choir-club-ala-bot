@@ -299,4 +299,12 @@ final class BroadcastRepository
 
         return (bool) $stmt->fetchColumn();
     }
+
+    public function reassignAuthor(int $fromUserId, int $toUserId): void
+    {
+        $stmt = $this->pdo->prepare(
+            'UPDATE broadcasts SET author_user_id = ? WHERE author_user_id = ?'
+        );
+        $stmt->execute([$toUserId, $fromUserId]);
+    }
 }

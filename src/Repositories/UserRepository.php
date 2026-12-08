@@ -595,4 +595,66 @@ final class UserRepository
         );
         $stmt->execute([$userId]);
     }
+
+    public function markExcluded(int $userId): void
+    {
+        $stmt = $this->pdo->prepare(
+            'UPDATE users SET status = ?, excluded_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE id = ?'
+        );
+        $stmt->execute([UserStatus::EXCLUDED, $userId]);
+    }
+
+    public function restoreFromExclusion(int $userId): void
+    {
+        $stmt = $this->pdo->prepare(
+            'UPDATE users SET status = ?, excluded_at = NULL, updated_at = CURRENT_TIMESTAMP WHERE id = ?'
+        );
+        $stmt->execute([UserStatus::ACTIVE, $userId]);
+    }
+
+    public function activateAfterRegistration(int $userId): void
+    {
+        $stmt = $this->pdo->prepare(
+            'UPDATE users SET status = ?, excluded_at = NULL, updated_at = CURRENT_TIMESTAMP WHERE id = ?'
+        );
+        $stmt->execute([UserStatus::ACTIVE, $userId]);
+    }
+
+    public function deleteById(int $userId): void
+    {
+        $stmt = $this->pdo->prepare('DELETE FROM users WHERE id = ?');
+        $stmt->execute([$userId]);
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    public function listExcludedMembers(): array
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT * FROM users WHERE status = ? AND role IN (?, ?, ?) ORDER BY excluded_at DESC, display_name ASC'
+        );
+        $stmt->execute([UserStatus::EXCLUDED, UserRole::MEMBER, UserRole::ADMIN, UserRole::OWNER]);
+
+        return $stmt->fetchAll() ?: [];
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    public function listBlockedMembersForAdmin(): array
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT * FROM users WHERE status = ? AND role IN (?, ?, ?, ?) ORDER BY display_name ASC'
+        );
+        $stmt->execute([
+            UserStatus::BLOCKED,
+            UserRole::MEMBER,
+            UserRole::ADMIN,
+            UserRole::OWNER,
+            UserRole::CONDUCTOR,
+        ]);
+
+        return $stmt->fetchAll() ?: [];
+    }
 }

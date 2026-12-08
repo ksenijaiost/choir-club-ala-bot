@@ -17,6 +17,8 @@ use App\Services\AdminChatResolver;
 use App\Services\ErrorReportService;
 use App\Services\StatsPresenter;
 use App\Services\MemberBlockService;
+use App\Repositories\UserActionRepository;
+use App\Services\MemberExclusionService;
 use App\Services\RegistrationAdminMessageBuilder;
 use App\Services\UserIdentitySync;
 use App\Telegram\InlineMenuHelper;
@@ -42,6 +44,8 @@ final class CallbackQueryHandler
         RegistrationRepository $registrations,
         AccessControl $access,
         MemberBlockService $blocks,
+        MemberExclusionService $exclusions,
+        UserActionRepository $userActions,
         ScheduleDeps $schedule,
         AttendanceDeps $attendance,
         PaymentDeps $payments,
@@ -58,7 +62,7 @@ final class CallbackQueryHandler
         ?BotBlockedService $botBlocked = null,
         ?BotBlockedPresenter $botBlockedPresenter = null,
     ): void {
-        $bot->onCallbackQuery(function (Nutgram $bot) use ($texts, $config, $users, $registrations, $access, $blocks, $schedule, $attendance, $payments, $materials, $adminHistory, $adminChat, $broadcast, $programDeps, $interactiveMenus, $errorReports, $statsPresenter, $memeDeps, $profileIntro, $botBlocked, $botBlockedPresenter): void {
+        $bot->onCallbackQuery(function (Nutgram $bot) use ($texts, $config, $users, $registrations, $access, $blocks, $exclusions, $userActions, $schedule, $attendance, $payments, $materials, $adminHistory, $adminChat, $broadcast, $programDeps, $interactiveMenus, $errorReports, $statsPresenter, $memeDeps, $profileIntro, $botBlocked, $botBlockedPresenter): void {
             $callback = $bot->callbackQuery();
             if ($callback === null) {
                 return;
@@ -344,7 +348,20 @@ final class CallbackQueryHandler
             }
 
             if (str_starts_with($data, 'bl:')) {
-                MembersAdminHandler::handleCallback($bot, $texts, $users, $access, $blocks, $interactiveMenus, $data, $actorTelegramId, $botBlockedPresenter);
+                MembersAdminHandler::handleCallback(
+                    $bot,
+                    $texts,
+                    $config,
+                    $users,
+                    $access,
+                    $blocks,
+                    $exclusions,
+                    $userActions,
+                    $interactiveMenus,
+                    $data,
+                    $actorTelegramId,
+                    $botBlockedPresenter,
+                );
 
                 return;
             }
@@ -356,6 +373,17 @@ final class CallbackQueryHandler
                 && !str_starts_with($data, 'rr:')
             ) {
                 $bot->answerCallbackQuery(text: $texts->get('registration.blocked'), show_alert: true);
+
+                return;
+            }
+
+            if (
+                $actorRow !== null
+                && ($actorRow['status'] ?? '') === UserStatus::EXCLUDED
+                && !str_starts_with($data, 'rr:')
+                && !str_starts_with($data, 'rp:')
+            ) {
+                $bot->answerCallbackQuery(text: $texts->get('registration.excluded'), show_alert: true);
 
                 return;
             }
@@ -413,7 +441,9 @@ final class CallbackQueryHandler
         }
 
         $user = $users->findByTelegramId($actorTelegramId);
-        if ($user === null || ($user['status'] ?? '') !== UserStatus::PENDING) {
+        $status = (string) ($user['status'] ?? '');
+        $canPickPart = $user !== null && ($status === UserStatus::PENDING || $status === UserStatus::EXCLUDED);
+        if (!$canPickPart) {
             if ($user !== null && ($user['role'] ?? '') === \App\Domain\UserRole::CONDUCTOR) {
                 $bot->answerCallbackQuery(text: $texts->get('profile.conductor_no_part'), show_alert: true);
             } else {
@@ -556,7 +586,7 @@ final class CallbackQueryHandler
 
         if ($action === 'a') {
             $registrations->resolve($requestId, 'accepted');
-            $users->updateStatus((int) $applicant['id'], UserStatus::ACTIVE);
+            $users->activateAfterRegistration((int) $applicant['id']);
             $applicant = $users->findById((int) $applicant['id']) ?? $applicant;
 
             $bot->answerCallbackQuery();

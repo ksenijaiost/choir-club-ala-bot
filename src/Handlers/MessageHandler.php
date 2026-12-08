@@ -8,6 +8,7 @@ use App\Domain\UserStatus;
 use App\Repositories\UserRepository;
 use App\Services\AccessControl;
 use App\Services\BotBlockedService;
+use App\Services\ExcludedMemberFlow;
 use App\Services\ErrorReportService;
 use App\Services\UserIdentitySync;
 use App\Telegram\MenuKeyboard;
@@ -97,6 +98,18 @@ final class MessageHandler
 
             if ($status === UserStatus::REJECTED) {
                 $bot->sendMessage($texts->get('registration.rejected'));
+
+                return;
+            }
+
+            if ($status === UserStatus::EXCLUDED) {
+                if (StartHandler::isRegistrationIncomplete($user)) {
+                    self::handleRegistrationName($bot, $texts, $users, $user, $text);
+
+                    return;
+                }
+
+                ExcludedMemberFlow::notifyAndOfferReapply($bot, $texts, $user);
 
                 return;
             }

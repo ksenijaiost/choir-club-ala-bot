@@ -108,10 +108,12 @@ final class AdminChatMemberListPresenter
 
         $pending = (int) ($counts[UserStatus::PENDING] ?? 0);
         $blocked = (int) ($counts[UserStatus::BLOCKED] ?? 0);
-        if ($pending > 0 || $blocked > 0) {
+        $excluded = (int) ($counts[UserStatus::EXCLUDED] ?? 0);
+        if ($pending > 0 || $blocked > 0 || $excluded > 0) {
             $lines[] = $this->texts->get('admin_chat.members_not_listed', [
                 'pending' => (string) $pending,
                 'blocked' => (string) $blocked,
+                'excluded' => (string) $excluded,
             ]);
         }
 
