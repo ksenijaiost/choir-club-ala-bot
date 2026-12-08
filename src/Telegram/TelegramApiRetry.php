@@ -28,8 +28,10 @@ final class TelegramApiRetry
             } catch (TelegramException $e) {
                 if (self::isRateLimited($e)) {
                     $wait = self::retryAfterSeconds($e);
-                    if ($wait > 0 && $wait <= self::MAX_RETRY_AFTER) {
-                        sleep($wait);
+                    if ($wait <= self::MAX_RETRY_AFTER) {
+                        if ($wait > 0) {
+                            sleep($wait);
+                        }
 
                         continue;
                     }

@@ -31,6 +31,10 @@ final class NutgramErrorHooks
         });
 
         $bot->onApiError(function (Nutgram $bot, TelegramException $e) use ($config): void {
+            if (TelegramApiErrorPropagation::isActive()) {
+                throw $e;
+            }
+
             if (TelegramApiErrors::shouldSkipApiErrorLog($e)) {
                 return;
             }

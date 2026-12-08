@@ -24,23 +24,31 @@ final class NutgramOutbound implements TelegramOutbound
     ): ?int {
         $linkPreview = $disableLinkPreview ? LinkPreviewOptions::make(is_disabled: true) : null;
 
-        $message = TelegramApiRetry::run(function () use (
+        return TelegramApiErrorPropagation::run(function () use (
             $chatId,
             $text,
             $replyMarkup,
             $parseMode,
             $linkPreview,
-        ): mixed {
-            return $this->bot->sendMessage(
-                text: $text,
-                chat_id: $chatId,
-                reply_markup: $replyMarkup,
-                parse_mode: $parseMode,
-                link_preview_options: $linkPreview,
-            );
-        });
+        ): ?int {
+            $message = TelegramApiRetry::run(function () use (
+                $chatId,
+                $text,
+                $replyMarkup,
+                $parseMode,
+                $linkPreview,
+            ): mixed {
+                return $this->bot->sendMessage(
+                    text: $text,
+                    chat_id: $chatId,
+                    reply_markup: $replyMarkup,
+                    parse_mode: $parseMode,
+                    link_preview_options: $linkPreview,
+                );
+            });
 
-        return $message?->message_id;
+            return $message?->message_id;
+        });
     }
 
     public function closeCheckinPrompt(int $chatId, int $messageId, string $questionText, string $closedSuffix): void
