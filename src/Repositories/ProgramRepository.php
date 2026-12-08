@@ -396,4 +396,10 @@ final class ProgramRepository
             && ($program['notified_at'] ?? null) !== null
             && ($program['notified_at'] ?? '') !== '';
     }
+
+    public function reassignCreator(int $fromUserId, int $toUserId): void
+    {
+        $stmt = $this->pdo->prepare('UPDATE programs SET created_by = ? WHERE created_by = ?');
+        $stmt->execute([$toUserId, $fromUserId]);
+    }
 }

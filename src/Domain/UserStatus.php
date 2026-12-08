@@ -10,4 +10,6 @@ final class UserStatus
     public const ACTIVE = 'active';
     public const BLOCKED = 'blocked';
     public const REJECTED = 'rejected';
+
+    public const EXCLUDED = 'excluded';
 }

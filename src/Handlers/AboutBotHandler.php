@@ -213,6 +213,13 @@ final class AboutBotHandler
             ]),
             'daily_about_admin' => $texts->get('memes.daily_about_admin'),
             'cmd_memeday_settings' => $texts->get('commands.memeday_settings'),
+            'about_members_exclusion' => $texts->get('about.members_exclusion_admin', [
+                'btn_admin_members' => $texts->get('menu.admin_members'),
+                'btn_exclude_member' => $texts->get('buttons.exclude_member'),
+                'btn_restore_member' => $texts->get('buttons.restore_member'),
+                'btn_purge_member' => $texts->get('buttons.purge_member'),
+                'btn_members_excluded_list' => $texts->get('admin.members_excluded_list_button'),
+            ]),
         ];
     }
 

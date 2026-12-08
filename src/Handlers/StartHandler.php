@@ -9,6 +9,7 @@ use App\Domain\UserStatus;
 use App\Repositories\UserRepository;
 use App\Services\AccessControl;
 use App\Services\BotBlockedService;
+use App\Services\ExcludedMemberFlow;
 use App\Services\UserIdentitySync;
 use App\Telegram\InteractiveMenuService;
 use App\Telegram\MenuKeyboard;
@@ -88,6 +89,12 @@ final class StartHandler
 
         if ($status === UserStatus::REJECTED) {
             $bot->sendMessage($texts->get('registration.rejected'));
+
+            return;
+        }
+
+        if ($status === UserStatus::EXCLUDED) {
+            ExcludedMemberFlow::notifyAndOfferReapply($bot, $texts, $user);
 
             return;
         }

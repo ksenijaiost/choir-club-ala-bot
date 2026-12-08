@@ -12,6 +12,7 @@ use App\Repositories\RehearsalRsvpNudgeRepository;
 use App\Repositories\RehearsalRsvpRepository;
 use App\Repositories\CheckInSessionRepository;
 use App\Repositories\BlockEventRepository;
+use App\Repositories\MemberEventRepository;
 use App\Repositories\BotSettingsRepository;
 use App\Repositories\MaterialRepository;
 use App\Repositories\MemeRepository;
@@ -59,6 +60,7 @@ use App\Services\MemeService;
 use App\Services\MaterialsService;
 use App\Services\SongDeliveryService;
 use App\Services\MemberBlockService;
+use App\Services\MemberExclusionService;
 use App\Services\NotificationRecipientResolver;
 use App\Services\PaymentReminderTextService;
 use App\Services\ProgramDeliveryService;
@@ -336,6 +338,15 @@ final class HandlerRegistry
         );
 
         $profilePhotos = new UserProfilePhotoRepository($pdo);
+        $memberEvents = new MemberEventRepository($pdo);
+        $memberExclusion = new MemberExclusionService(
+            $users,
+            $memberEvents,
+            new BroadcastRepository($pdo),
+            $programRepo,
+            $materialRepo,
+            $profilePhotos,
+        );
         $introSeen = new UserIntroSeenRepository($pdo);
         $introViewerState = new UserIntroViewerStateRepository($pdo);
         $profileBirthdays = new ProfileBirthdayFormatter($texts);
@@ -373,6 +384,8 @@ final class HandlerRegistry
             $registrations,
             $access,
             $blockService,
+            $memberExclusion,
+            $userActions,
             $schedule,
             $attendance,
             $paymentDeps,
@@ -404,7 +417,18 @@ final class HandlerRegistry
         StartHandler::register($bot, $texts, $users, $access, $interactiveMenus, $botBlocked);
         ConductorAdminHandler::register($bot, $texts, $users, $access, $interactiveMenus);
         HelpersAdminHandler::register($bot, $texts, $users, $access, $interactiveMenus);
-        MembersAdminHandler::register($bot, $texts, $users, $access, $blockService, $interactiveMenus, $botBlockedPresenter);
+        MembersAdminHandler::register(
+            $bot,
+            $texts,
+            $config,
+            $users,
+            $access,
+            $blockService,
+            $memberExclusion,
+            $userActions,
+            $interactiveMenus,
+            $botBlockedPresenter,
+        );
         BroadcastCommandHandler::register($bot, $broadcast, $access, $users);
         RehearsalRsvpCommandHandler::register($bot, $attendance, $access, $users);
         StatsCommandHandler::register($bot, $texts, $users, $access, $statsPresenter);

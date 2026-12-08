@@ -133,6 +133,11 @@ final class ProgramCommandHandler
 
             return false;
         }
+        if ($status === UserStatus::EXCLUDED) {
+            \App\Services\ExcludedMemberFlow::notifyAndOfferReapply($bot, $deps->texts, $user);
+
+            return false;
+        }
         if ($status === UserStatus::PENDING) {
             SafeTelegram::sendMessage($bot, $deps->texts->get('registration.pending_user'));
 

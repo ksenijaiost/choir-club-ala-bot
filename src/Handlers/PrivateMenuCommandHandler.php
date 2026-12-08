@@ -80,6 +80,11 @@ final class PrivateMenuCommandHandler
 
                     return;
                 }
+                if ($status === UserStatus::EXCLUDED) {
+                    \App\Services\ExcludedMemberFlow::notifyAndOfferReapply($bot, $texts, $user);
+
+                    return;
+                }
                 if ($status === UserStatus::PENDING) {
                     $bot->sendMessage($texts->get('registration.pending_user'));
 
