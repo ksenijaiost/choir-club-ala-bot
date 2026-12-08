@@ -30,6 +30,7 @@ final class MenuActionDispatcher
         ?BroadcastDeps $broadcast,
         ?ProgramDeps $programDeps,
         ?MemeDeps $memeDeps,
+        ?ProfileIntroDeps $profileIntro,
         array $user,
         string $text,
     ): bool {
@@ -145,7 +146,20 @@ final class MenuActionDispatcher
                 $attendance->partBattle,
                 $attendance->config,
                 $attendance->wrapped,
+                $profileIntro,
             );
+
+            return true;
+        }
+
+        if ($text === $texts->get('menu.daily_intro') && $profileIntro !== null) {
+            IntroDayHandler::deliver($bot, $profileIntro, $user);
+
+            return true;
+        }
+
+        if ($text === $texts->get('menu.participant_lists') && $profileIntro !== null) {
+            ParticipantListsAdminHandler::openHome($bot, $profileIntro, $user);
 
             return true;
         }

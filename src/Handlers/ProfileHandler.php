@@ -30,6 +30,26 @@ final class ProfileHandler
     /**
      * @param array<string, mixed> $user
      */
+    public static function openProfileFromDeps(Nutgram $bot, ProfileIntroDeps $deps, array $user): void
+    {
+        self::openProfile(
+            $bot,
+            $deps->texts,
+            $deps->users,
+            $user,
+            $deps->interactiveMenus,
+            null,
+            null,
+            null,
+            $deps->config,
+            null,
+            $deps,
+        );
+    }
+
+    /**
+     * @param array<string, mixed> $user
+     */
     public static function openProfile(
         Nutgram $bot,
         TextRepository $texts,
@@ -41,6 +61,7 @@ final class ProfileHandler
         ?PartBattleService $partBattle = null,
         ?Config $config = null,
         ?ChoirWrappedService $wrapped = null,
+        ?ProfileIntroDeps $introDeps = null,
     ): void {
         $fresh = $users->findById((int) $user['id']) ?? $user;
         $isConductor = VoicePartRules::isConductor($fresh);
@@ -80,6 +101,12 @@ final class ProfileHandler
             );
         }
 
+        if ($introDeps !== null) {
+            foreach (ProfileExtendedHandler::profileActionKeyboard($introDeps)->inline_keyboard ?? [] as $row) {
+                $keyboard = $keyboard->addRow(...$row);
+            }
+        }
+
         $keyboard = InlineMenuHelper::appendFooter($keyboard, $texts);
 
         if ($isConductor) {
@@ -112,6 +139,10 @@ final class ProfileHandler
                     $body .= "\n" . $line;
                 }
             }
+        }
+
+        if ($introDeps !== null) {
+            $body .= ProfileExtendedHandler::missingRealNameHint($introDeps, $fresh);
         }
 
         $ownerTelegramId = (int) ($fresh['telegram_id'] ?? $bot->userId() ?? 0);
@@ -265,9 +296,14 @@ final class ProfileHandler
         ?PartBattleService $partBattle = null,
         ?Config $config = null,
         ?ChoirWrappedService $wrapped = null,
+        ?ProfileIntroDeps $introDeps = null,
     ): bool {
         if (!str_starts_with($data, 'prf:')) {
             return false;
+        }
+
+        if ($introDeps !== null && ProfileExtendedHandler::handleCallback($bot, $introDeps, $data, $actorTelegramId)) {
+            return true;
         }
 
         $user = $users->findByTelegramId($actorTelegramId);
@@ -306,7 +342,7 @@ final class ProfileHandler
                 : $texts->get('profile.material_notify_turned_off'));
             CallbackUi::clearKeyboard($bot);
             $fresh = $users->findById((int) $user['id']) ?? $user;
-            self::openProfile($bot, $texts, $users, $fresh, $interactiveMenus, $streak, $achievements, $partBattle, $config, $wrapped);
+            self::openProfile($bot, $texts, $users, $fresh, $interactiveMenus, $streak, $achievements, $partBattle, $config, $wrapped, $introDeps);
 
             return true;
         }

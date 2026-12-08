@@ -457,11 +457,52 @@ final class UserRepository
         $stmt->execute([$current, $best, $best, $userId]);
     }
 
+    public function updateRealName(int $userId, ?string $first, ?string $last): void
+    {
+        $stmt = $this->pdo->prepare(
+            'UPDATE users SET real_first_name = ?, real_last_name = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
+        );
+        $stmt->execute([$first, $last, $userId]);
+    }
+
+    public function updateBirthday(int $userId, ?int $day, ?int $month, ?int $year): void
+    {
+        $stmt = $this->pdo->prepare(
+            'UPDATE users SET birth_day = ?, birth_month = ?, birth_year = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
+        );
+        $stmt->execute([$day, $month, $year, $userId]);
+    }
+
+    public function updateAboutText(int $userId, ?string $html): void
+    {
+        $stmt = $this->pdo->prepare(
+            'UPDATE users SET about_text = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
+        );
+        $stmt->execute([$html, $userId]);
+    }
+
+    public function hasRealFirstName(array $user): bool
+    {
+        return trim((string) ($user['real_first_name'] ?? '')) !== '';
+    }
+
     /**
-     * Текущая серия посещений (без дирижёра): топ по attendance_streak.
-     *
      * @return list<array<string, mixed>>
      */
+    public function listIntroCandidates(int $excludeUserId): array
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT * FROM users
+             WHERE status = ?
+               AND id != ?
+               AND real_first_name IS NOT NULL
+               AND TRIM(real_first_name) != \'\'',
+        );
+        $stmt->execute([UserStatus::ACTIVE, $excludeUserId]);
+
+        return $stmt->fetchAll(\PDO::FETCH_ASSOC) ?: [];
+    }
+
     public function listTopAttendanceStreaks(int $limit = 10): array
     {
         $limit = max(1, min(50, $limit));
