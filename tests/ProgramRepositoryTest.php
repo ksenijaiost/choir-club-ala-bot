@@ -68,7 +68,14 @@ final class ProgramRepositoryTest extends TestCase
         $programs->markNotified($id);
         $row = $programs->find($id);
         self::assertNotNull($row);
+        self::assertNotEmpty($row['first_notified_at'] ?? '');
         self::assertFalse($programs->needsUpdateNotify($row));
+
+        $firstNotified = (string) $row['first_notified_at'];
+        $programs->markNotified($id);
+        $row = $programs->find($id);
+        self::assertNotNull($row);
+        self::assertSame($firstNotified, (string) ($row['first_notified_at'] ?? ''));
 
         $programs->rename($id, 'Тест 2');
         $row = $programs->find($id);

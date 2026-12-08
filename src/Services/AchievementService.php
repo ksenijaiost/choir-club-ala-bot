@@ -118,7 +118,7 @@ final class AchievementService
             return;
         }
 
-        $anchor = (string) ($program['notified_at'] ?? '');
+        $anchor = (string) ($program['first_notified_at'] ?? '');
         if ($anchor === '') {
             $anchor = (string) ($program['created_at'] ?? '');
         }
