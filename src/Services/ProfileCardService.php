@@ -29,7 +29,7 @@ final class ProfileCardService
      * @param array<string, mixed> $subject
      * @param array<string, mixed>|null $viewer
      */
-    public function buildHtml(array $subject, ?array $viewer, bool $viewerIsAdmin): string
+    public function buildHeaderHtml(array $subject, ?array $viewer, bool $viewerIsAdmin): string
     {
         $lines = [];
         $display = TelegramHtml::escape($this->roles->displayNameWithBadge($subject));
@@ -59,15 +59,22 @@ final class ProfileCardService
             $lines[] = $telegramLine;
         }
 
+        return implode("\n", $lines);
+    }
+
+    /**
+     * @param array<string, mixed> $subject
+     * @param array<string, mixed>|null $viewer
+     */
+    public function buildHtml(array $subject, ?array $viewer, bool $viewerIsAdmin): string
+    {
+        $header = $this->buildHeaderHtml($subject, $viewer, $viewerIsAdmin);
         $about = trim((string) ($subject['about_text'] ?? ''));
-        if ($about !== '') {
-            if ($lines !== []) {
-                $lines[] = '';
-            }
-            $lines[] = $about;
+        if ($about === '') {
+            return $header;
         }
 
-        return implode("\n", $lines);
+        return $header . "\n\n" . $about;
     }
 
     /**
@@ -82,10 +89,13 @@ final class ProfileCardService
         ?InlineKeyboardMarkup $keyboard = null,
         ?string $prefixHtml = null,
     ): void {
-        $html = $this->buildHtml($subject, $viewer, $viewerIsAdmin);
+        $header = $this->buildHeaderHtml($subject, $viewer, $viewerIsAdmin);
         if ($prefixHtml !== null && $prefixHtml !== '') {
-            $html = $prefixHtml . "\n\n" . $html;
+            $header = $prefixHtml . "\n\n" . $header;
         }
+
+        $aboutHtml = trim((string) ($subject['about_text'] ?? ''));
+        $captionPlan = $this->planPhotoCaption($header, $aboutHtml);
 
         $photoIds = array_map(
             static fn (array $row): string => (string) $row['telegram_file_id'],
@@ -93,49 +103,40 @@ final class ProfileCardService
         );
 
         if ($photoIds === []) {
-            SafeTelegram::sendMessage($bot, $html, $chatId, $keyboard, ParseMode::HTML, true);
+            SafeTelegram::sendMessage(
+                $bot,
+                $captionPlan['full_text'],
+                $chatId,
+                $keyboard,
+                ParseMode::HTML,
+                true,
+            );
 
             return;
         }
 
+        $caption = $captionPlan['caption'];
+
         if (count($photoIds) === 1) {
-            if (mb_strlen($html) <= self::CAPTION_LIMIT) {
-                SafeTelegram::call(static function () use ($bot, $chatId, $photoIds, $html): void {
-                    $bot->sendPhoto(
-                        photo: $photoIds[0],
-                        chat_id: $chatId,
-                        caption: $html,
-                        parse_mode: ParseMode::HTML,
-                    );
-                });
-                if ($keyboard !== null) {
-                    SafeTelegram::sendMessage(
-                        $bot,
-                        $this->texts->get('profile.card_keyboard_anchor'),
-                        $chatId,
-                        $keyboard,
-                        null,
-                        true,
-                    );
-                }
-
-                return;
-            }
-
-            SafeTelegram::call(static function () use ($bot, $chatId, $photoIds): void {
-                $bot->sendPhoto(photo: $photoIds[0], chat_id: $chatId);
+            SafeTelegram::call(static function () use ($bot, $chatId, $photoIds, $caption): void {
+                $bot->sendPhoto(
+                    photo: $photoIds[0],
+                    chat_id: $chatId,
+                    caption: $caption,
+                    parse_mode: ParseMode::HTML,
+                );
             });
-            SafeTelegram::sendMessage($bot, $html, $chatId, $keyboard, ParseMode::HTML, true);
+            $this->sendAboutFollowUp($bot, $chatId, $captionPlan['separate_about'], $keyboard);
 
             return;
         }
 
         $media = [];
         foreach ($photoIds as $index => $fileId) {
-            if ($index === 0 && mb_strlen($html) <= self::CAPTION_LIMIT) {
+            if ($index === 0) {
                 $media[] = InputMediaPhoto::make(
                     media: $fileId,
-                    caption: $html,
+                    caption: $caption,
                     parse_mode: ParseMode::HTML,
                 );
             } else {
@@ -147,9 +148,55 @@ final class ProfileCardService
             $bot->sendMediaGroup(media: $media, chat_id: $chatId);
         });
 
-        if (mb_strlen($html) > self::CAPTION_LIMIT) {
-            SafeTelegram::sendMessage($bot, $html, $chatId, $keyboard, ParseMode::HTML, true);
-        } elseif ($keyboard !== null) {
+        $this->sendAboutFollowUp($bot, $chatId, $captionPlan['separate_about'], $keyboard);
+    }
+
+    /**
+     * @return array{caption: string, separate_about: ?string, full_text: string}
+     */
+    private function planPhotoCaption(string $headerHtml, string $aboutHtml): array
+    {
+        if ($aboutHtml === '') {
+            return [
+                'caption' => $headerHtml,
+                'separate_about' => null,
+                'full_text' => $headerHtml,
+            ];
+        }
+
+        $combined = $headerHtml . "\n\n" . $aboutHtml;
+        if (TelegramHtml::visibleLength($combined) <= self::CAPTION_LIMIT) {
+            return [
+                'caption' => $combined,
+                'separate_about' => null,
+                'full_text' => $combined,
+            ];
+        }
+
+        $marker = TelegramHtml::escape($this->texts->get('profile.card_about_below'));
+        $caption = $headerHtml . "\n\n" . $marker;
+        if (TelegramHtml::visibleLength($caption) > self::CAPTION_LIMIT) {
+            $caption = $headerHtml;
+        }
+
+        return [
+            'caption' => $caption,
+            'separate_about' => $aboutHtml,
+            'full_text' => $combined,
+        ];
+    }
+
+    private function sendAboutFollowUp(
+        Nutgram $bot,
+        int $chatId,
+        ?string $separateAbout,
+        ?InlineKeyboardMarkup $keyboard,
+    ): void {
+        if ($separateAbout !== null && $separateAbout !== '') {
+            SafeTelegram::sendMessage($bot, $separateAbout, $chatId, null, ParseMode::HTML, true);
+        }
+
+        if ($keyboard !== null) {
             SafeTelegram::sendMessage(
                 $bot,
                 $this->texts->get('profile.card_keyboard_anchor'),

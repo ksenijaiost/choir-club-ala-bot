@@ -12,6 +12,7 @@ use App\Domain\UserStatus;
 use App\Domain\VoicePart;
 use App\Handlers\ProfileExtendedHandler;
 use App\Handlers\ProfileIntroDeps;
+use App\Repositories\JobDeliveryRepository;
 use App\Repositories\UserFlowRepository;
 use App\Repositories\UserIntroSeenRepository;
 use App\Repositories\UserIntroViewerStateRepository;
@@ -23,6 +24,9 @@ use App\Services\IntroDayService;
 use App\Services\ParticipantListService;
 use App\Services\ProfileBirthdayFormatter;
 use App\Services\ProfileCardService;
+use App\Services\ProfileSummaryPresenter;
+use App\Support\AttendanceFlowHelper;
+use App\Telegram\TelegramHtml;
 use App\Services\UserRolePresenter;
 use App\Services\VoicePartMultiKeyboard;
 use App\Telegram\InteractiveMenuService;
@@ -55,6 +59,13 @@ final class MemberIntroTest extends TestCase
         $pdo->query('SELECT 1 FROM user_profile_photos LIMIT 0');
         $pdo->query('SELECT 1 FROM user_intro_seen LIMIT 0');
         $pdo->query('SELECT 1 FROM user_intro_viewer_state LIMIT 0');
+    }
+
+    public function testMigration030FilesExist(): void
+    {
+        $root = dirname(__DIR__) . '/migrations';
+        self::assertFileExists($root . '/mysql/030_utf8mb4.sql');
+        self::assertFileExists($root . '/sqlite/030_utf8mb4.sql');
     }
 
     public function testRealNameFlowSavesFirstAndLast(): void
@@ -353,6 +364,138 @@ final class MemberIntroTest extends TestCase
         self::assertStringContainsString($texts->get('participant_lists.missing_real_name_footer', ['count' => '1']), $joined);
     }
 
+    public function testParticipantListMissingFiCountsOnlySelectedParts(): void
+    {
+        $pdo = Connection::make($this->testConfig());
+        (new Migrator($pdo, 'sqlite'))->migrate();
+        $users = new UserRepository($pdo);
+        $texts = TextRepository::fromFile(dirname(__DIR__) . '/texts/ru.json');
+        $lists = new ParticipantListService($users, $texts);
+
+        $users->updateRealName(
+            $users->create(60_001, 't', 'tenor', UserRole::MEMBER, UserStatus::ACTIVE),
+            'Тенор',
+            'Ок',
+        );
+        $users->create(60_002, 'без фи', 'bass', UserRole::MEMBER, UserStatus::ACTIVE);
+
+        $lines = $lists->buildSelectedPartsLines(['tenor']);
+        $joined = implode("\n", $lines);
+        self::assertStringNotContainsString(
+            $texts->get('participant_lists.missing_real_name_footer', ['count' => '1']),
+            $joined,
+        );
+    }
+
+    public function testStripPremiumEmojiFromStoredHtml(): void
+    {
+        $html = '<tg-emoji emoji-id="1">🙂</tg-emoji> и <b>жирный</b>';
+        $clean = TelegramHtml::stripPremiumEmojiTags($html);
+        self::assertStringNotContainsString('tg-emoji', $clean);
+        self::assertStringContainsString('🙂', $clean);
+        self::assertStringContainsString('<b>жирный</b>', $clean);
+    }
+
+    public function testAboutAppendAddsToExistingText(): void
+    {
+        $deps = $this->makeDeps();
+        $uid = $deps->users->create(70_001, 'U', 'tenor', UserRole::MEMBER, UserStatus::ACTIVE);
+        $deps->users->updateAboutText($uid, 'первая строка');
+        $deps->flows->set(70_001, ProfileExtendedHandler::FLOW_ABOUT, ['mode' => 'append']);
+
+        $bot = Nutgram::fake();
+        ProfileExtendedHandler::handleFlowMessage($bot, $deps, 70_001, 'вторая строка');
+
+        $user = $deps->users->findById($uid);
+        self::assertStringContainsString('первая строка', (string) ($user['about_text'] ?? ''));
+        self::assertStringContainsString('вторая строка', (string) ($user['about_text'] ?? ''));
+    }
+
+    public function testAboutTooLongShowsCounts(): void
+    {
+        $deps = $this->makeDeps();
+        $deps->users->create(70_002, 'U', 'tenor', UserRole::MEMBER, UserStatus::ACTIVE);
+        $deps->flows->set(70_002, ProfileExtendedHandler::FLOW_ABOUT, ['mode' => 'fresh']);
+        $bot = Nutgram::fake();
+        $long = str_repeat('а', TelegramHtml::ABOUT_MAX_VISIBLE_CHARS + 5);
+        ProfileExtendedHandler::handleFlowMessage($bot, $deps, 70_002, $long);
+
+        $history = $bot->getRequestHistory();
+        $lastBody = (string) end($history)['request']->getBody();
+        self::assertStringContainsString('4005', $lastBody);
+        self::assertStringContainsString('4000', $lastBody);
+    }
+
+    public function testProfileCardLongAboutHintInCaption(): void
+    {
+        $deps = $this->makeDeps();
+        $texts = $deps->texts;
+        $subject = [
+            'id' => 1,
+            'display_name' => 'Участник',
+            'role' => UserRole::MEMBER,
+            'status' => UserStatus::ACTIVE,
+            'real_first_name' => 'Имя',
+            'real_last_name' => 'Фамилия',
+            'voice_part' => 'tenor',
+            'telegram_username' => 'u',
+            'telegram_id' => 1,
+            'about_text' => '<b>' . str_repeat('слово ', 400) . '</b>',
+            'birth_day' => 0,
+            'birth_month' => 0,
+            'birth_year' => 0,
+        ];
+        $header = $deps->cards->buildHeaderHtml($subject, null, false);
+        $full = $deps->cards->buildHtml($subject, null, false);
+        self::assertGreaterThan(1024, TelegramHtml::visibleLength($full));
+        self::assertLessThanOrEqual(1024, TelegramHtml::visibleLength($header . "\n\n" . $texts->get('profile.card_about_below')));
+    }
+
+    public function testIntroSingleCandidateReturnsNoMoreAfterShown(): void
+    {
+        $pdo = Connection::make($this->testConfig());
+        (new Migrator($pdo, 'sqlite'))->migrate();
+        $users = new UserRepository($pdo);
+        $seen = new UserIntroSeenRepository($pdo);
+        $state = new UserIntroViewerStateRepository($pdo);
+        $intro = new IntroDayService($users, $seen, $state);
+
+        $viewerId = $users->create(80_001, 'Я', 'tenor', UserRole::MEMBER, UserStatus::ACTIVE);
+        $otherId = $users->create(80_002, 'О', 'bass', UserRole::MEMBER, UserStatus::ACTIVE);
+        $users->updateRealName($otherId, 'Друг', null);
+
+        self::assertSame('ok', $intro->pickNext($viewerId)['status']);
+        self::assertSame('no_more', $intro->pickNext($viewerId)['status']);
+    }
+
+    public function testAttendanceClearPreservesProfilePhotoFlow(): void
+    {
+        $pdo = Connection::make($this->testConfig());
+        (new Migrator($pdo, 'sqlite'))->migrate();
+        $flows = new UserFlowRepository($pdo);
+        $tg = 90_001;
+        $flows->set($tg, ProfileExtendedHandler::FLOW_PHOTOS, []);
+        AttendanceFlowHelper::clearIfAttendance($flows, $tg);
+        self::assertSame(ProfileExtendedHandler::FLOW_PHOTOS, $flows->get($tg)['flow']);
+
+        $flows->set($tg, 'absence_reason', ['rehearsal_id' => 1]);
+        AttendanceFlowHelper::clearIfAttendance($flows, $tg);
+        self::assertNull($flows->get($tg));
+    }
+
+    public function testMyProfileSummaryPreview(): void
+    {
+        $deps = $this->makeDeps();
+        $uid = $deps->users->create(95_001, 'Ник', 'tenor', UserRole::MEMBER, UserStatus::ACTIVE);
+        $deps->users->updateRealName($uid, 'Имя', 'Фамилия');
+        $deps->users->updateAboutText($uid, '<b>' . str_repeat('абв ', 40) . '</b>');
+        $user = $deps->users->findById($uid);
+        $fields = $deps->summary->myProfileFieldLines($user, true);
+        self::assertStringContainsString('Имя Фамилия', $fields['real_name']);
+        self::assertStringEndsWith('…', $fields['about']);
+        self::assertStringNotContainsString('<b>', $fields['about']);
+    }
+
     private function makeDeps(): ProfileIntroDeps
     {
         $config = $this->testConfig();
@@ -369,6 +512,8 @@ final class MemberIntroTest extends TestCase
         $seen = new UserIntroSeenRepository($pdo);
         $viewerState = new UserIntroViewerStateRepository($pdo);
 
+        $summary = new ProfileSummaryPresenter($texts, $users, $birthdays, $photos);
+
         return new ProfileIntroDeps(
             $config,
             $users,
@@ -383,6 +528,8 @@ final class MemberIntroTest extends TestCase
             new ParticipantListService($users, $texts),
             new VoicePartMultiKeyboard($texts),
             $roles,
+            $summary,
+            new JobDeliveryRepository($pdo),
         );
     }
 

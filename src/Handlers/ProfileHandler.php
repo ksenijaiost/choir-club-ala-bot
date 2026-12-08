@@ -109,18 +109,28 @@ final class ProfileHandler
 
         $keyboard = InlineMenuHelper::appendFooter($keyboard, $texts);
 
+        $introLines = [
+            'real_name_line' => '',
+            'birthday_line' => '',
+            'photos_line' => '',
+            'about_line' => '',
+        ];
+        if ($introDeps !== null) {
+            $introLines = self::introProfileLines($introDeps, $fresh);
+        }
+
         if ($isConductor) {
-            $body = $texts->get('profile.card_conductor', [
+            $body = $texts->get('profile.card_conductor', array_merge([
                 'name' => (string) ($fresh['display_name'] ?? ''),
                 'notify_line' => $notifyLine,
-            ]);
+            ], $introLines));
         } else {
             $partLabel = VoicePartRules::partLabelForDisplay($texts, $fresh) ?? $texts->get('profile.part_none');
-            $body = $texts->get('profile.card', [
+            $body = $texts->get('profile.card', array_merge([
                 'name' => (string) ($fresh['display_name'] ?? ''),
                 'part' => $partLabel,
                 'notify_line' => $notifyLine,
-            ]);
+            ], $introLines));
             if ($streak !== null) {
                 $section = $streak->formatProfileSection($fresh);
                 if ($section !== '') {
@@ -402,6 +412,23 @@ final class ProfileHandler
         }
 
         return false;
+    }
+
+    /**
+     * @param array<string, mixed> $user
+     * @return array<string, string>
+     */
+    private static function introProfileLines(ProfileIntroDeps $deps, array $user): array
+    {
+        $fields = $deps->summary->myProfileFieldLines($user, true);
+        $texts = $deps->texts;
+
+        return [
+            'real_name_line' => $texts->get('profile.card_real_name_line', ['value' => $fields['real_name']]),
+            'birthday_line' => $texts->get('profile.card_birthday_line', ['value' => $fields['birthday']]),
+            'photos_line' => $texts->get('profile.card_photos_line', ['value' => $fields['photos']]),
+            'about_line' => $texts->get('profile.card_about_line', ['value' => $fields['about']]),
+        ];
     }
 
     /**

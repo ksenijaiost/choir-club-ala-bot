@@ -24,6 +24,7 @@ use App\Repositories\RehearsalRepository;
 use App\Repositories\ScheduleTemplateRepository;
 use App\Repositories\UsageStatsRepository;
 use App\Repositories\UserActionRepository;
+use App\Repositories\JobDeliveryRepository;
 use App\Repositories\UserFlowRepository;
 use App\Repositories\UserIntroSeenRepository;
 use App\Repositories\UserIntroViewerStateRepository;
@@ -65,6 +66,7 @@ use App\Services\IntroDayService;
 use App\Services\ParticipantListService;
 use App\Services\ProfileBirthdayFormatter;
 use App\Services\ProfileCardService;
+use App\Services\ProfileSummaryPresenter;
 use App\Services\VoicePartMultiKeyboard;
 use App\Services\ScheduleBroadcastService;
 use App\Services\ScheduleGenerator;
@@ -333,6 +335,8 @@ final class HandlerRegistry
         $introViewerState = new UserIntroViewerStateRepository($pdo);
         $profileBirthdays = new ProfileBirthdayFormatter($texts);
         $profileCards = new ProfileCardService($texts, $rolePresenter, $profileBirthdays, $profilePhotos);
+        $profileSummary = new ProfileSummaryPresenter($texts, $users, $profileBirthdays, $profilePhotos);
+        $jobDeliveries = new JobDeliveryRepository($pdo);
         $introDay = new IntroDayService($users, $introSeen, $introViewerState);
         $participantLists = new ParticipantListService($users, $texts);
         $partMultiKeyboard = new VoicePartMultiKeyboard($texts);
@@ -350,6 +354,8 @@ final class HandlerRegistry
             $participantLists,
             $partMultiKeyboard,
             $rolePresenter,
+            $profileSummary,
+            $jobDeliveries,
         );
 
         CallbackQueryHandler::register(

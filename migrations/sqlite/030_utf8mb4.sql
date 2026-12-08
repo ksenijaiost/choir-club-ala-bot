@@ -1,0 +1,1 @@
+-- SQLite: UTF-8 by default; no charset migration required.

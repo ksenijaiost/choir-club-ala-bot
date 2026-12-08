@@ -11,6 +11,7 @@ use App\Domain\RehearsalRsvpAnswer;
 use App\Domain\UserRole;
 use App\Domain\UserStatus;
 use App\Services\ScheduleTime;
+use App\Support\AttendanceFlowHelper;
 use App\Telegram\CallbackUi;
 use SergiX44\Nutgram\Nutgram;
 use SergiX44\Nutgram\Telegram\Properties\ParseMode;
@@ -122,7 +123,7 @@ final class AttendanceCallbackHandler
                 }
             }
 
-            $deps->flows->clear($telegramId);
+            AttendanceFlowHelper::clearIfAttendance($deps->flows, $telegramId);
             $bot->answerCallbackQuery();
             CallbackUi::finalizeWithAnswer($bot, $deps->texts->get('common.inline_answer_yes'));
 
@@ -184,7 +185,7 @@ final class AttendanceCallbackHandler
         $question = $deps->messages->checkinQuestionText();
 
         if ($yes) {
-            $deps->flows->clear($telegramId);
+            AttendanceFlowHelper::clearIfAttendance($deps->flows, $telegramId);
             $result = $deps->attendance->recordAttended($user, $rehearsalId);
             $answer = $deps->texts->get('common.inline_answer_yes');
             if ($result->appendLine !== null) {
@@ -229,7 +230,7 @@ final class AttendanceCallbackHandler
         }
 
         $bot->answerCallbackQuery();
-        $deps->flows->clear($telegramId);
+        AttendanceFlowHelper::clearIfAttendance($deps->flows, $telegramId);
         $result = $deps->attendance->recordAttended($user, $rehearsalId);
         $answer = $deps->texts->get('checkin.thanks_late');
         if ($result->appendLine !== null) {
@@ -331,7 +332,7 @@ final class AttendanceCallbackHandler
             }
         }
 
-        $deps->flows->clear($telegramId);
+        AttendanceFlowHelper::clearIfAttendance($deps->flows, $telegramId);
         $bot->answerCallbackQuery();
 
         if ($replacedAttended) {

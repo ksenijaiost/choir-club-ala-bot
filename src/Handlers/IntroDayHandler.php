@@ -44,6 +44,11 @@ final class IntroDayHandler
     {
         $viewerId = (int) ($user['id'] ?? 0);
         $pick = $deps->introDay->pickNext($viewerId);
+        if (($pick['status'] ?? '') === 'no_more') {
+            SafeTelegram::sendMessage($bot, $deps->texts->get('intro.no_more'));
+
+            return;
+        }
         if (($pick['status'] ?? '') !== 'ok' || !isset($pick['subject'])) {
             $keyboard = InlineKeyboardMarkup::make()->addRow(
                 InlineKeyboardButton::make(
