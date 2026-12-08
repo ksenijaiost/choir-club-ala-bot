@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Config;
 use App\Repositories\BroadcastRepository;
 use App\Repositories\UserRepository;
+use App\Support\ErrorLog;
 use App\Telegram\TelegramApiRetry;
-use App\Telegram\TelegramHtml;
 use App\Telegram\TelegramOutbound;
 use App\Text\TextRepository;
 use SergiX44\Nutgram\Telegram\Properties\ParseMode;
@@ -18,12 +19,14 @@ final class BroadcastDeliveryService
     private const PAUSE_MICROSECONDS = 100_000;
 
     public function __construct(
+        private readonly Config $config,
         private readonly UserRepository $users,
         private readonly BroadcastRepository $broadcasts,
         private readonly TextRepository $texts,
         private readonly UserRolePresenter $roles,
         private readonly BroadcastKeyboardBuilder $keyboards,
         private readonly TelegramOutbound $outbound,
+        private readonly BroadcastMessageComposer $composer,
     ) {
     }
 
@@ -43,16 +46,8 @@ final class BroadcastDeliveryService
             return ['sent' => 0, 'failed' => 0, 'total' => 0, 'failures' => []];
         }
 
-        $kind = (string) ($broadcast['kind'] ?? '');
-        $body = (string) ($broadcast['text'] ?? '');
-        $header = TelegramHtml::escape($this->texts->get('broadcast.message_header', [
-            'author' => $this->roles->displayNameWithBadge($author),
-        ]));
-        $messageText = $header . "\n\n" . $body;
-
-        $options = $kind === BroadcastRepository::KIND_POLL
-            ? $this->broadcasts->listOptions($broadcastId)
-            : [];
+        $options = $this->pollOptionsIfNeeded($broadcast, $broadcastId);
+        $messageText = $this->composer->recipientHtml($broadcast, $author);
 
         $sent = 0;
         $failed = 0;
@@ -67,26 +62,63 @@ final class BroadcastDeliveryService
 
             $this->broadcasts->addRecipient($broadcastId, $userId);
             $keyboard = $this->recipientKeyboard($broadcast, $options, $userId);
-
-            $sendResult = $this->sendToTelegramId($telegramId, $messageText, $keyboard);
+            $sendResult = $this->sendToTelegramId($broadcastId, $userId, $telegramId, $messageText, $keyboard);
             if (is_int($sendResult)) {
                 $this->broadcasts->markDelivered($broadcastId, $userId, $sendResult);
                 $sent++;
             } else {
-                $this->broadcasts->markDeliveryFailed($broadcastId, $userId, $sendResult);
+                $this->broadcasts->markDeliveryFailed($broadcastId, $userId, (string) $sendResult);
                 $failed++;
-                $failures[] = [
-                    'user_id' => $userId,
-                    'name' => (string) ($participant['display_name'] ?? ''),
-                    'reason_label' => TelegramDeliveryReason::label($this->texts, $sendResult),
-                    'error_code' => $sendResult,
-                ];
+                $failures[] = $this->failureRow($participant, (string) $sendResult);
             }
         }
 
-        $total = $sent + $failed;
+        return ['sent' => $sent, 'failed' => $failed, 'total' => $sent + $failed, 'failures' => $failures];
+    }
 
-        return ['sent' => $sent, 'failed' => $failed, 'total' => $total, 'failures' => $failures];
+    /**
+     * @param array<string, mixed> $author
+     * @return array{
+     *   sent: int,
+     *   failed: int,
+     *   total: int,
+     *   failures: list<array{user_id: int, name: string, reason_label: string, error_code: string}>
+     * }
+     */
+    public function redeliverFailed(int $broadcastId, array $author): array
+    {
+        $broadcast = $this->broadcasts->find($broadcastId);
+        if ($broadcast === null) {
+            return ['sent' => 0, 'failed' => 0, 'total' => 0, 'failures' => []];
+        }
+
+        $options = $this->pollOptionsIfNeeded($broadcast, $broadcastId);
+        $messageText = $this->composer->recipientHtml($broadcast, $author);
+
+        $sent = 0;
+        $failed = 0;
+        $failures = [];
+
+        foreach ($this->broadcasts->listFailedUndelivered($broadcastId) as $participant) {
+            $userId = (int) ($participant['user_id'] ?? 0);
+            $telegramId = (int) ($participant['telegram_id'] ?? 0);
+            if ($userId <= 0 || $telegramId <= 0) {
+                continue;
+            }
+
+            $keyboard = $this->recipientKeyboard($broadcast, $options, $userId);
+            $sendResult = $this->sendToTelegramId($broadcastId, $userId, $telegramId, $messageText, $keyboard);
+            if (is_int($sendResult)) {
+                $this->broadcasts->markDelivered($broadcastId, $userId, $sendResult);
+                $sent++;
+            } else {
+                $this->broadcasts->markDeliveryFailed($broadcastId, $userId, (string) $sendResult);
+                $failed++;
+                $failures[] = $this->failureRow($participant, (string) $sendResult);
+            }
+        }
+
+        return ['sent' => $sent, 'failed' => $failed, 'total' => $sent + $failed, 'failures' => $failures];
     }
 
     /**
@@ -125,17 +157,28 @@ final class BroadcastDeliveryService
     }
 
     /**
-     * @return int|string message id or error code
+     * @return int|string message id or stored error
      */
-    private function sendToTelegramId(int $telegramId, string $text, InlineKeyboardMarkup $keyboard): int|string
-    {
+    private function sendToTelegramId(
+        int $broadcastId,
+        int $userId,
+        int $telegramId,
+        string $text,
+        InlineKeyboardMarkup $keyboard,
+    ): int|string {
         if ($telegramId <= 0) {
             return TelegramDeliveryReason::NEVER_STARTED;
         }
 
         try {
             $messageId = TelegramApiRetry::run(function () use ($telegramId, $text, $keyboard): ?int {
-                return $this->outbound->sendMessage($telegramId, $text, $keyboard, ParseMode::HTML);
+                return $this->outbound->sendMessage(
+                    $telegramId,
+                    $text,
+                    $keyboard,
+                    ParseMode::HTML,
+                    true,
+                );
             });
             if ($messageId !== null) {
                 usleep(self::PAUSE_MICROSECONDS);
@@ -143,12 +186,42 @@ final class BroadcastDeliveryService
                 return $messageId;
             }
 
-            return TelegramDeliveryReason::OTHER;
+            return TelegramDeliveryReason::composeStoredError(TelegramDeliveryReason::OTHER, 'empty response');
         } catch (\Throwable $e) {
             $code = TelegramDeliveryReason::codeFromThrowable($e);
-            error_log('[broadcast-delivery] send failed chat_id=' . $telegramId . ': ' . $e->getMessage());
+            $stored = TelegramDeliveryReason::composeStoredError($code, $e->getMessage());
+            ErrorLog::note($this->config, 'broadcast delivery failed: ' . $e->getMessage(), [
+                'broadcast_id' => $broadcastId,
+                'user_id' => $userId,
+                'telegram_id' => $telegramId,
+            ]);
 
-            return $code;
+            return $stored;
         }
+    }
+
+    /**
+     * @param array<string, mixed> $broadcast
+     * @return list<array<string, mixed>>
+     */
+    private function pollOptionsIfNeeded(array $broadcast, int $broadcastId): array
+    {
+        return (string) ($broadcast['kind'] ?? '') === BroadcastRepository::KIND_POLL
+            ? $this->broadcasts->listOptions($broadcastId)
+            : [];
+    }
+
+    /**
+     * @param array<string, mixed> $participant
+     * @return array{user_id: int, name: string, reason_label: string, error_code: string}
+     */
+    private function failureRow(array $participant, string $storedError): array
+    {
+        return [
+            'user_id' => (int) ($participant['user_id'] ?? $participant['id'] ?? 0),
+            'name' => (string) ($participant['display_name'] ?? ''),
+            'reason_label' => TelegramDeliveryReason::label($this->texts, $storedError),
+            'error_code' => $storedError,
+        ];
     }
 }

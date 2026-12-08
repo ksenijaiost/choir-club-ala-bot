@@ -163,6 +163,7 @@ final class AboutBotHandler
             'btn_broadcast_read' => $texts->get('broadcast.button_read'),
             'btn_broadcast_custom' => $texts->get('broadcast.button_custom'),
             'broadcast_about_formatting' => $texts->get('broadcast.about_formatting'),
+            'broadcast_about_delivery' => $texts->get('broadcast.about_delivery'),
             'btn_my_recordings_pick' => $texts->get('programs.hub_pick_button'),
             'programs_card_button_notes' => $texts->get('programs.member_card_button_notes'),
             'programs_card_button_recordings' => $texts->get('programs.member_card_button_recordings'),
@@ -200,6 +201,15 @@ final class AboutBotHandler
             'daily_about_member' => $texts->get('memes.daily_about_member', [
                 'btn_daily_meme' => $texts->get('menu.daily_meme'),
                 'cmd_memday' => $texts->get('commands.memday'),
+            ]),
+            'intro_about_member' => $texts->get('memes.intro_about_member', [
+                'btn_my_profile' => $texts->get('menu.my_profile'),
+                'btn_daily_intro' => $texts->get('menu.daily_intro'),
+                'cmd_intro' => $texts->get('commands.intro'),
+            ]),
+            'lists_about_admin' => $texts->get('memes.lists_about_admin', [
+                'btn_participant_lists' => $texts->get('menu.participant_lists'),
+                'cmd_lists' => $texts->get('commands.lists'),
             ]),
             'daily_about_admin' => $texts->get('memes.daily_about_admin'),
             'cmd_memeday_settings' => $texts->get('commands.memeday_settings'),

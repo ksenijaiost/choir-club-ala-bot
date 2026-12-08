@@ -64,8 +64,13 @@ final class MenuButtonAccess
             return $access->isOwner($user);
         }
 
-        if ($label === $texts->get('menu.daily_meme')) {
+        if ($label === $texts->get('menu.daily_meme')
+            || $label === $texts->get('menu.daily_intro')) {
             return ($user['status'] ?? '') === UserStatus::ACTIVE;
+        }
+
+        if ($label === $texts->get('menu.participant_lists')) {
+            return $access->canViewParticipantLists($user);
         }
 
         if ($label === $texts->get('menu.broadcast')

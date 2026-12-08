@@ -10,7 +10,7 @@ use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardMarkup;
 
 final class RecordingTelegramOutbound implements TelegramOutbound
 {
-    /** @var list<array{chat_id: int, text: string, message_id: int, has_keyboard: bool, parse_mode: ?string}> */
+    /** @var list<array{chat_id: int, text: string, message_id: int, has_keyboard: bool, parse_mode: ?string, disable_link_preview: bool}> */
     public array $messages = [];
 
     /** @var list<array{chat_id: int, message_id: int, text: string}> */
@@ -23,6 +23,7 @@ final class RecordingTelegramOutbound implements TelegramOutbound
         string $text,
         ?InlineKeyboardMarkup $replyMarkup = null,
         ?ParseMode $parseMode = null,
+        bool $disableLinkPreview = false,
     ): ?int {
         $messageId = $this->nextMessageId++;
         $this->messages[] = [
@@ -31,6 +32,7 @@ final class RecordingTelegramOutbound implements TelegramOutbound
             'message_id' => $messageId,
             'has_keyboard' => $replyMarkup !== null,
             'parse_mode' => $parseMode?->value,
+            'disable_link_preview' => $disableLinkPreview,
         ];
 
         return $messageId;

@@ -183,4 +183,14 @@ final class AccessControl
 
         return in_array($role, [UserRole::OWNER, UserRole::CONDUCTOR, UserRole::ADMIN], true);
     }
+
+    /**
+     * Списки участников — дирижёр, владелица и помощники.
+     *
+     * @param array<string, mixed> $user
+     */
+    public function canViewParticipantLists(array $user): bool
+    {
+        return $this->canManageBroadcasts($user);
+    }
 }

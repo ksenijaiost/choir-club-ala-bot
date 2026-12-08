@@ -19,8 +19,16 @@ final class NutgramOutbound implements TelegramOutbound
         string $text,
         ?InlineKeyboardMarkup $replyMarkup = null,
         ?ParseMode $parseMode = null,
+        bool $disableLinkPreview = false,
     ): ?int {
-        $message = SafeTelegram::sendMessage($this->bot, $text, $chatId, $replyMarkup, $parseMode);
+        $message = SafeTelegram::sendMessage(
+            $this->bot,
+            $text,
+            $chatId,
+            $replyMarkup,
+            $parseMode,
+            $disableLinkPreview,
+        );
 
         return $message?->message_id;
     }

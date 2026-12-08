@@ -51,8 +51,9 @@ final class CallbackQueryHandler
         ErrorReportService $errorReports,
         StatsPresenter $statsPresenter,
         ?MemeDeps $memeDeps = null,
+        ?ProfileIntroDeps $profileIntro = null,
     ): void {
-        $bot->onCallbackQuery(function (Nutgram $bot) use ($texts, $config, $users, $registrations, $access, $blocks, $schedule, $attendance, $payments, $materials, $adminHistory, $adminChat, $broadcast, $programDeps, $interactiveMenus, $errorReports, $statsPresenter, $memeDeps): void {
+        $bot->onCallbackQuery(function (Nutgram $bot) use ($texts, $config, $users, $registrations, $access, $blocks, $schedule, $attendance, $payments, $materials, $adminHistory, $adminChat, $broadcast, $programDeps, $interactiveMenus, $errorReports, $statsPresenter, $memeDeps, $profileIntro): void {
             $callback = $bot->callbackQuery();
             if ($callback === null) {
                 return;
@@ -298,6 +299,21 @@ final class CallbackQueryHandler
                 return;
             }
 
+            if (str_starts_with($data, 'int:') && $profileIntro !== null) {
+                IntroDayHandler::handleCallback($bot, $profileIntro, $data, $actorTelegramId);
+
+                return;
+            }
+
+            if (str_starts_with($data, 'lst:') && $profileIntro !== null) {
+                $actorRow = $users->findByTelegramId($actorTelegramId);
+                if ($actorRow !== null) {
+                    ParticipantListsAdminHandler::handleCallback($bot, $profileIntro, $actorRow, $data);
+                }
+
+                return;
+            }
+
             if (str_starts_with($data, 'prf:')) {
                 ProfileHandler::handleCallback(
                     $bot,
@@ -312,6 +328,7 @@ final class CallbackQueryHandler
                     $attendance->partBattle,
                     $attendance->config,
                     $attendance->wrapped,
+                    $profileIntro,
                 );
 
                 return;

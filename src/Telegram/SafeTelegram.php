@@ -88,14 +88,17 @@ final class SafeTelegram
         string $text,
         ?InlineKeyboardMarkup $replyMarkup = null,
         ?ParseMode $parseMode = null,
+        bool $disableLinkPreview = false,
     ): void {
         try {
+            $linkPreview = $disableLinkPreview ? LinkPreviewOptions::make(is_disabled: true) : null;
             self::call(static fn (): mixed => $bot->editMessageText(
                 text: $text,
                 chat_id: $chatId,
                 message_id: $messageId,
                 reply_markup: $replyMarkup,
                 parse_mode: $parseMode,
+                link_preview_options: $linkPreview,
             ));
         } catch (\Throwable $e) {
             TelegramApiErrors::logTelegramIssue('editMessageText', $e);

@@ -25,7 +25,10 @@ use App\Repositories\ScheduleTemplateRepository;
 use App\Repositories\UsageStatsRepository;
 use App\Repositories\UserActionRepository;
 use App\Repositories\UserFlowRepository;
+use App\Repositories\UserIntroSeenRepository;
+use App\Repositories\UserIntroViewerStateRepository;
 use App\Repositories\UserOpenMenuRepository;
+use App\Repositories\UserProfilePhotoRepository;
 use App\Repositories\UserRepository;
 use App\Services\StatsPresenter;
 use App\Services\UsageSectionResolver;
@@ -46,6 +49,7 @@ use App\Services\RehearsalRsvpStatusPresenter;
 use App\Services\RehearsalRsvpStatusService;
 use App\Services\BroadcastDeliveryService;
 use App\Services\BroadcastKeyboardBuilder;
+use App\Services\BroadcastMessageComposer;
 use App\Services\BroadcastStatusPresenter;
 use App\Services\MaterialNotificationService;
 use App\Services\MemeService;
@@ -57,6 +61,11 @@ use App\Services\PaymentReminderTextService;
 use App\Services\ProgramDeliveryService;
 use App\Services\ProgramMessageBuilder;
 use App\Services\PaymentTexts;
+use App\Services\IntroDayService;
+use App\Services\ParticipantListService;
+use App\Services\ProfileBirthdayFormatter;
+use App\Services\ProfileCardService;
+use App\Services\VoicePartMultiKeyboard;
 use App\Services\ScheduleBroadcastService;
 use App\Services\ScheduleGenerator;
 use App\Services\SchedulePresenter;
@@ -208,13 +217,16 @@ final class HandlerRegistry
 
         $broadcastRepo = new BroadcastRepository($pdo);
         $broadcastKeyboards = new BroadcastKeyboardBuilder($texts);
+        $broadcastComposer = new BroadcastMessageComposer($texts, $rolePresenter);
         $broadcastDelivery = new BroadcastDeliveryService(
+            $config,
             $users,
             $broadcastRepo,
             $texts,
             $rolePresenter,
             $broadcastKeyboards,
             $outbound,
+            $broadcastComposer,
         );
         $broadcastStatus = new BroadcastStatusPresenter($texts, $broadcastRepo, $users);
         $broadcast = new BroadcastDeps(
@@ -225,6 +237,7 @@ final class HandlerRegistry
             $texts,
             $interactiveMenus,
             $broadcastDelivery,
+            $broadcastComposer,
             $broadcastStatus,
             $broadcastKeyboards,
             $rolePresenter,
@@ -315,6 +328,30 @@ final class HandlerRegistry
             $memes,
         );
 
+        $profilePhotos = new UserProfilePhotoRepository($pdo);
+        $introSeen = new UserIntroSeenRepository($pdo);
+        $introViewerState = new UserIntroViewerStateRepository($pdo);
+        $profileBirthdays = new ProfileBirthdayFormatter($texts);
+        $profileCards = new ProfileCardService($texts, $rolePresenter, $profileBirthdays, $profilePhotos);
+        $introDay = new IntroDayService($users, $introSeen, $introViewerState);
+        $participantLists = new ParticipantListService($users, $texts);
+        $partMultiKeyboard = new VoicePartMultiKeyboard($texts);
+        $profileIntro = new ProfileIntroDeps(
+            $config,
+            $users,
+            $flows,
+            $profilePhotos,
+            $texts,
+            $interactiveMenus,
+            $access,
+            $profileBirthdays,
+            $profileCards,
+            $introDay,
+            $participantLists,
+            $partMultiKeyboard,
+            $rolePresenter,
+        );
+
         CallbackQueryHandler::register(
             $bot,
             $texts,
@@ -335,6 +372,7 @@ final class HandlerRegistry
             $errorReports,
             $statsPresenter,
             $memeDeps,
+            $profileIntro,
         );
         MaterialsAdminChatHandler::register($bot, $texts, $access, $materials, $programDeps, $broadcast, $memeDeps);
         MemesChatHandler::register($bot, $memeDeps, $access, $users);
@@ -342,6 +380,9 @@ final class HandlerRegistry
         MemeCommandHandler::register($bot, $memeDeps, $access, $users);
         ChatIdCommandHandler::register($bot, $texts, $access, $users);
         DailyMemeCommandHandler::register($bot, $texts, $users, $dailyMeme);
+        IntroDayHandler::register($bot, $profileIntro);
+        ProfilePhotoMessageHandler::register($bot, $profileIntro);
+        ParticipantListsCommandHandler::register($bot, $profileIntro, $access, $users);
         MemeDaySettingsAdminHandler::register($bot, $memeDeps, $access);
         AdminChatCommandHandler::register($bot, $texts, $access, $users, $songRepo, $materialRepo, $materials, $programRepo, $programDelivery);
         ErrorReportHandler::register($bot, $texts, $users, $access, $flows, $errorReports);
@@ -366,8 +407,9 @@ final class HandlerRegistry
             $broadcast,
             $programDeps,
             $memeDeps,
+            $profileIntro,
         );
         ProgramCommandHandler::register($bot, $programDeps, $access, $users);
-        MessageHandler::register($bot, $texts, $users, $access, $schedule, $attendance, $paymentDeps, $materials, $adminHistory, $adminChat, $broadcast, $programDeps, $errorReports, $memeDeps);
+        MessageHandler::register($bot, $texts, $users, $access, $schedule, $attendance, $paymentDeps, $materials, $adminHistory, $adminChat, $broadcast, $programDeps, $errorReports, $memeDeps, $profileIntro);
     }
 }

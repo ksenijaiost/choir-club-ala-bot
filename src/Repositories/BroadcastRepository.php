@@ -156,6 +156,23 @@ final class BroadcastRepository
     /**
      * @return list<array<string, mixed>>
      */
+    public function listFailedUndelivered(int $broadcastId): array
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT r.*, u.display_name, u.telegram_id, u.telegram_username
+             FROM broadcast_recipients r
+             JOIN users u ON u.id = r.user_id
+             WHERE r.broadcast_id = ?
+               AND r.delivered_at IS NULL
+               AND r.delivery_error IS NOT NULL
+               AND r.delivery_error != \'\'
+             ORDER BY u.display_name ASC',
+        );
+        $stmt->execute([$broadcastId]);
+
+        return $stmt->fetchAll(\PDO::FETCH_ASSOC);
+    }
+
     public function listRecipients(int $broadcastId): array
     {
         $stmt = $this->pdo->prepare(

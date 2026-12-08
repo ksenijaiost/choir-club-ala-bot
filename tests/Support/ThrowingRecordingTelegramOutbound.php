@@ -34,12 +34,13 @@ final class ThrowingRecordingTelegramOutbound implements TelegramOutbound
         string $text,
         ?InlineKeyboardMarkup $replyMarkup = null,
         ?ParseMode $parseMode = null,
+        bool $disableLinkPreview = false,
     ): ?int {
         if ($chatId === $this->failChatId) {
             throw new TelegramException($this->message, $this->code);
         }
 
-        return $this->inner->sendMessage($chatId, $text, $replyMarkup, $parseMode);
+        return $this->inner->sendMessage($chatId, $text, $replyMarkup, $parseMode, $disableLinkPreview);
     }
 
     public function closeCheckinPrompt(int $chatId, int $messageId, string $questionText, string $closedSuffix): void

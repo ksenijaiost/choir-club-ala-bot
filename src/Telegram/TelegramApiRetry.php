@@ -10,6 +10,8 @@ final class TelegramApiRetry
 {
     private const MAX_RETRY_AFTER = 20;
 
+    private const NETWORK_RETRIES = 1;
+
     /**
      * @template T
      *
@@ -18,19 +20,32 @@ final class TelegramApiRetry
      */
     public static function run(callable $action): mixed
     {
-        try {
-            return $action();
-        } catch (TelegramException $e) {
-            if (self::isRateLimited($e)) {
-                $wait = self::retryAfterSeconds($e);
-                if ($wait > 0 && $wait <= self::MAX_RETRY_AFTER) {
-                    sleep($wait);
+        $networkAttempts = 0;
 
-                    return $action();
+        while (true) {
+            try {
+                return $action();
+            } catch (TelegramException $e) {
+                if (self::isRateLimited($e)) {
+                    $wait = self::retryAfterSeconds($e);
+                    if ($wait > 0 && $wait <= self::MAX_RETRY_AFTER) {
+                        sleep($wait);
+
+                        continue;
+                    }
                 }
-            }
 
-            throw $e;
+                throw $e;
+            } catch (\Throwable $e) {
+                if ($networkAttempts < self::NETWORK_RETRIES && self::isTransientNetwork($e)) {
+                    $networkAttempts++;
+                    usleep(500_000);
+
+                    continue;
+                }
+
+                throw $e;
+            }
         }
     }
 
@@ -54,5 +69,17 @@ final class TelegramApiRetry
         }
 
         return 0;
+    }
+
+    private static function isTransientNetwork(\Throwable $e): bool
+    {
+        $lower = mb_strtolower($e->getMessage());
+
+        return str_contains($lower, 'timed out')
+            || str_contains($lower, 'timeout')
+            || str_contains($lower, 'curl error')
+            || str_contains($lower, 'connection refused')
+            || str_contains($lower, 'could not resolve host')
+            || str_contains($lower, 'failed to connect');
     }
 }

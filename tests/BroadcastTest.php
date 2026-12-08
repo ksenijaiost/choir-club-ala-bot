@@ -18,6 +18,7 @@ use App\Repositories\UserRepository;
 use App\Services\AccessControl;
 use App\Services\BroadcastDeliveryService;
 use App\Services\BroadcastKeyboardBuilder;
+use App\Services\BroadcastMessageComposer;
 use App\Services\BroadcastStatusPresenter;
 use App\Services\UserRolePresenter;
 use App\Telegram\InteractiveMenuService;
@@ -236,6 +237,7 @@ final class BroadcastTest extends TestCase
             'bc:cn:999999999',
             'bc:w:kt:t',
             'bc:w:op:done',
+            'bc:w:rd:999999999',
         ];
         foreach ($samples as $data) {
             self::assertLessThanOrEqual(64, strlen($data), $data);
@@ -268,7 +270,8 @@ final class BroadcastTest extends TestCase
         $rolePresenter = new UserRolePresenter($texts);
         $keyboards = new BroadcastKeyboardBuilder($texts);
         $outbound ??= new RecordingTelegramOutbound();
-        $delivery = new BroadcastDeliveryService($users, $broadcasts, $texts, $rolePresenter, $keyboards, $outbound);
+        $composer = new BroadcastMessageComposer($texts, $rolePresenter);
+        $delivery = new BroadcastDeliveryService($config, $users, $broadcasts, $texts, $rolePresenter, $keyboards, $outbound, $composer);
         $status = new BroadcastStatusPresenter($texts, $broadcasts, $users);
         $interactiveMenus = new InteractiveMenuService(new UserOpenMenuRepository($pdo));
         $handlerDeps = new \App\Handlers\BroadcastDeps(
@@ -279,6 +282,7 @@ final class BroadcastTest extends TestCase
             $texts,
             $interactiveMenus,
             $delivery,
+            $composer,
             $status,
             $keyboards,
             $rolePresenter,

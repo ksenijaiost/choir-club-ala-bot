@@ -43,14 +43,52 @@ final class TelegramDeliveryReason
             return $trimmed;
         }
 
+        foreach (self::KNOWN_CODES as $code) {
+            if (str_starts_with($trimmed, $code . ':')) {
+                return $code;
+            }
+        }
+
         return self::codeFromMessage($trimmed, 0);
+    }
+
+    public static function composeStoredError(string $code, string $telegramMessage, int $maxLen = 255): string
+    {
+        if ($code !== self::OTHER) {
+            return $code;
+        }
+
+        $detail = trim($telegramMessage);
+        if ($detail === '') {
+            return self::OTHER;
+        }
+
+        $stored = self::OTHER . ': ' . $detail;
+        if (mb_strlen($stored) > $maxLen) {
+            return mb_substr($stored, 0, max(0, $maxLen - 1)) . '…';
+        }
+
+        return $stored;
     }
 
     public static function label(TextRepository $texts, ?string $raw): string
     {
         $code = self::codeFromRaw($raw);
+        $base = $texts->get('delivery.reason_' . $code);
+        if ($code !== self::OTHER || $raw === null || !str_contains($raw, ':')) {
+            return $base;
+        }
 
-        return $texts->get('delivery.reason_' . $code);
+        $detail = trim(substr($raw, strpos($raw, ':') + 1));
+        if ($detail === '') {
+            return $base;
+        }
+
+        if (mb_strlen($detail) > 96) {
+            $detail = mb_substr($detail, 0, 93) . '…';
+        }
+
+        return $base . ' (' . $detail . ')';
     }
 
     /**
