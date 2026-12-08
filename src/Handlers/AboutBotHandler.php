@@ -163,6 +163,7 @@ final class AboutBotHandler
             'btn_broadcast_read' => $texts->get('broadcast.button_read'),
             'btn_broadcast_custom' => $texts->get('broadcast.button_custom'),
             'broadcast_about_formatting' => $texts->get('broadcast.about_formatting'),
+            'broadcast_about_delivery' => $texts->get('broadcast.about_delivery'),
             'btn_my_recordings_pick' => $texts->get('programs.hub_pick_button'),
             'programs_card_button_notes' => $texts->get('programs.member_card_button_notes'),
             'programs_card_button_recordings' => $texts->get('programs.member_card_button_recordings'),

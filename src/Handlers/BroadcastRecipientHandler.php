@@ -9,6 +9,7 @@ use App\Telegram\CallbackUi;
 use App\Telegram\MenuReplyHelper;
 use App\Telegram\SafeTelegram;
 use SergiX44\Nutgram\Nutgram;
+use SergiX44\Nutgram\Telegram\Properties\ParseMode;
 
 final class BroadcastRecipientHandler
 {
@@ -121,7 +122,7 @@ final class BroadcastRecipientHandler
         }
 
         $deps->broadcasts->markRead($broadcastId, $userId);
-        self::redrawTextMessage($bot, $deps, $broadcast, $actor);
+        self::redrawRecipientMessage($bot, $deps, $broadcast, $actor);
 
         return true;
     }
@@ -214,44 +215,6 @@ final class BroadcastRecipientHandler
      * @param array<string, mixed> $broadcast
      * @param array<string, mixed> $user
      */
-    private static function redrawTextMessage(
-        Nutgram $bot,
-        BroadcastDeps $deps,
-        array $broadcast,
-        array $user,
-    ): void {
-        $message = CallbackUi::callbackMessage($bot);
-        if ($message === null) {
-            return;
-        }
-
-        $broadcastId = (int) ($broadcast['id'] ?? 0);
-        $body = (string) ($broadcast['text'] ?? '');
-        $author = $deps->users->findById((int) ($broadcast['author_user_id'] ?? 0));
-        $header = $deps->texts->get('broadcast.message_header', [
-            'author' => $author !== null
-                ? $deps->rolePresenter->displayNameWithBadge($author)
-                : '—',
-        ]);
-        $text = $header . "\n\n" . $body;
-        if (($user['id'] ?? 0) > 0) {
-            $text .= "\n\n" . $deps->texts->get('broadcast.read_marked');
-        }
-
-        $keyboard = $deps->keyboards->buildTextKeyboard($broadcastId, true);
-        SafeTelegram::editMessageText(
-            $bot,
-            (int) $message->chat->id,
-            (int) $message->message_id,
-            $text,
-            $keyboard,
-        );
-    }
-
-    /**
-     * @param array<string, mixed> $broadcast
-     * @param array<string, mixed> $user
-     */
     public static function redrawRecipientMessage(
         Nutgram $bot,
         BroadcastDeps $deps,
@@ -263,26 +226,13 @@ final class BroadcastRecipientHandler
             return;
         }
 
-        $kind = (string) ($broadcast['kind'] ?? '');
         $broadcastId = (int) ($broadcast['id'] ?? 0);
-        $body = (string) ($broadcast['text'] ?? '');
-        $author = $deps->users->findById((int) ($broadcast['author_user_id'] ?? 0));
-        $header = $deps->texts->get('broadcast.message_header', [
-            'author' => $author !== null
-                ? $deps->rolePresenter->displayNameWithBadge($author)
-                : '—',
-        ]);
-        $text = $header . "\n\n" . $body;
-
+        $kind = (string) ($broadcast['kind'] ?? '');
         $userId = (int) ($user['id'] ?? 0);
+        $author = $deps->users->findById((int) ($broadcast['author_user_id'] ?? 0));
+        $text = $deps->messageComposer->recipientHtmlWithReadState($broadcast, $author, $userId, $deps->broadcasts);
+
         if ($kind === BroadcastRepository::KIND_TEXT) {
-            $recipients = $deps->broadcasts->listRecipients($broadcastId);
-            foreach ($recipients as $row) {
-                if ((int) ($row['user_id'] ?? 0) === $userId && ($row['read_at'] ?? null) !== null) {
-                    $text .= "\n\n" . $deps->texts->get('broadcast.read_marked');
-                    break;
-                }
-            }
             $keyboard = $deps->delivery->recipientKeyboard($broadcast, [], $userId);
         } else {
             $options = $deps->broadcasts->listOptions($broadcastId);
@@ -295,6 +245,8 @@ final class BroadcastRecipientHandler
             (int) $message->message_id,
             $text,
             $keyboard,
+            ParseMode::HTML,
+            true,
         );
     }
 }

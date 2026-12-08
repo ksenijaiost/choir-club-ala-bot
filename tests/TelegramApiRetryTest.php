@@ -34,7 +34,7 @@ final class TelegramApiRetryTest extends TestCase
         });
     }
 
-    public function testDoesNotRetryOnReadTimeoutAtSafeTelegramLayer(): void
+    public function testRetriesOnceOnReadTimeout(): void
     {
         $attempts = 0;
         try {
@@ -46,6 +46,6 @@ final class TelegramApiRetryTest extends TestCase
         } catch (\RuntimeException) {
         }
 
-        self::assertSame(1, $attempts);
+        self::assertSame(2, $attempts);
     }
 }

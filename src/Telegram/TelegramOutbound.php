@@ -17,6 +17,7 @@ interface TelegramOutbound
         string $text,
         ?InlineKeyboardMarkup $replyMarkup = null,
         ?ParseMode $parseMode = null,
+        bool $disableLinkPreview = false,
     ): ?int;
 
     public function closeCheckinPrompt(int $chatId, int $messageId, string $questionText, string $closedSuffix): void;

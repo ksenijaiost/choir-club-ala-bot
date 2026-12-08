@@ -23,6 +23,8 @@ final class BroadcastWizardHandler
 {
     public const FLOW = 'broadcast_wizard';
 
+    public const FLOW_REDELIVER = 'broadcast_redeliver';
+
     public const TEXT_BODY_MAX = 3900;
 
     /**
@@ -88,6 +90,10 @@ final class BroadcastWizardHandler
         }
 
         $telegramId = (int) ($actor['telegram_id'] ?? 0);
+        if (preg_match('/^bc:w:rd:(\d+)$/', $data, $retryMatch) === 1) {
+            return self::handleRedeliver($bot, $deps, $access, $actor, $telegramId, (int) $retryMatch[1]);
+        }
+
         $chatId = $bot->chatId();
         if ($chatId !== null && $access->isAdminChatId($chatId)) {
             if (!$deps->interactiveMenus->callbackAllowed($bot, $telegramId, $deps->texts->get('common.unavailable'))) {
@@ -237,6 +243,12 @@ final class BroadcastWizardHandler
             } else {
                 $ctx['step'] = 'preview';
             }
+            if ($ctx['step'] === 'preview' && GroupFlowSession::isGroupContext($ctx)) {
+                FlowStepCleanup::purgeAll($bot, $ctx);
+                $ctx[FlowStepCleanup::CTX_PROMPTS] = [];
+                $ctx[FlowStepCleanup::CTX_USER_REPLIES] = [];
+                unset($ctx['wizard_message_id']);
+            }
             $deps->flows->set($telegramId, self::FLOW, $ctx);
             self::presentStep($bot, $deps, $telegramId);
 
@@ -315,25 +327,123 @@ final class BroadcastWizardHandler
         $stats = $deps->delivery->deliverToParticipants($broadcastId, $actor);
         FlowStepCleanup::purgeAll($bot, $ctx);
         $deps->flows->clear($telegramId);
+        self::presentDeliveryResult($bot, $deps, $actor, $telegramId, $ctx, $stats, $broadcastId);
 
+        return true;
+    }
+
+    /**
+     * @param array<string, mixed> $actor
+     * @param array<string, mixed> $ctx
+     * @param array{
+     *   sent: int,
+     *   failed: int,
+     *   total: int,
+     *   failures: list<array{user_id: int, name: string, reason_label: string, error_code: string}>
+     * } $stats
+     */
+    private static function presentDeliveryResult(
+        Nutgram $bot,
+        BroadcastDeps $deps,
+        array $actor,
+        int $telegramId,
+        array $ctx,
+        array $stats,
+        int $broadcastId,
+    ): void {
         $result = TelegramDeliveryReason::formatSummary(
             $deps->texts,
             (int) $stats['sent'],
             (int) $stats['total'],
             $stats['failures'],
         );
-        CallbackUi::editCurrentMessage($bot, $result, null, $deps->interactiveMenus, $telegramId);
+        $keyboard = ((int) ($stats['failed'] ?? 0)) > 0
+            ? self::deliveryResultKeyboard($deps, $broadcastId)
+            : null;
+        CallbackUi::editCurrentMessage($bot, $result, $keyboard, $deps->interactiveMenus, $telegramId);
         if (GroupFlowSession::isGroupContext($ctx)) {
-            SafeTelegram::sendMessage(
+            if ($keyboard !== null) {
+                InlineMenuHelper::sendInteractiveMenu(
+                    $bot,
+                    $deps->interactiveMenus,
+                    $telegramId,
+                    $result,
+                    $keyboard,
+                    GroupFlowSession::targetChatId($ctx, $bot, $telegramId),
+                );
+            } else {
+                SafeTelegram::sendMessage(
+                    $bot,
+                    $result,
+                    GroupFlowSession::targetChatId($ctx, $bot, $telegramId),
+                );
+            }
+        } elseif ($keyboard !== null) {
+            InlineMenuHelper::sendInteractiveMenu(
                 $bot,
+                $deps->interactiveMenus,
+                $telegramId,
                 $result,
-                GroupFlowSession::targetChatId($ctx, $bot, $telegramId),
+                $keyboard,
+                $telegramId,
             );
         } else {
             MenuReplyHelper::sendWithMenu($bot, $deps->texts, $actor, $result);
         }
+    }
+
+    /**
+     * @param array<string, mixed> $actor
+     */
+    private static function handleRedeliver(
+        Nutgram $bot,
+        BroadcastDeps $deps,
+        AccessControl $access,
+        array $actor,
+        int $telegramId,
+        int $broadcastId,
+    ): bool {
+        $busy = $deps->flows->get($telegramId);
+        if ($busy !== null && ($busy['flow'] ?? '') === self::FLOW_REDELIVER) {
+            SafeTelegram::answerCallbackQuery($bot, [
+                'text' => $deps->texts->get('broadcast.retry_busy'),
+                'show_alert' => true,
+            ]);
+
+            return true;
+        }
+
+        $chatId = $bot->chatId();
+        if ($chatId !== null && $access->isAdminChatId($chatId)) {
+            if (!$deps->interactiveMenus->callbackAllowed($bot, $telegramId, $deps->texts->get('common.unavailable'))) {
+                return true;
+            }
+        }
+
+        SafeTelegram::answerCallbackQuery($bot);
+        $deps->flows->set($telegramId, self::FLOW_REDELIVER, ['broadcast_id' => $broadcastId]);
+
+        $stats = $deps->delivery->redeliverFailed($broadcastId, $actor);
+        $deps->flows->clear($telegramId);
+
+        $ctx = [];
+        if ($chatId !== null && $access->isAdminChatId($chatId)) {
+            GroupFlowSession::bindGroup($ctx, (int) $chatId, $telegramId, null);
+        }
+        self::presentDeliveryResult($bot, $deps, $actor, $telegramId, $ctx, $stats, $broadcastId);
 
         return true;
+    }
+
+    private static function deliveryResultKeyboard(BroadcastDeps $deps, int $broadcastId): InlineKeyboardMarkup
+    {
+        return InlineKeyboardMarkup::make()->addRow(
+            InlineKeyboardButton::make(
+                $deps->texts->get('broadcast.retry_failed'),
+                callback_data: 'bc:w:rd:' . $broadcastId,
+            ),
+            InlineMenuHelper::closeButton($deps->texts),
+        );
     }
 
     private static function presentStep(
@@ -375,14 +485,17 @@ final class BroadcastWizardHandler
                 $telegramId,
             );
             $deps->flows->set($telegramId, self::FLOW, $ctx);
-            $text = $deps->texts->get('broadcast.wizard_group_step_hint');
+
+            return;
         }
 
         $keyboard = self::stepKeyboard($deps, $ctx, $step);
         $parseMode = ($step === 'preview' && $kind !== BroadcastRepository::KIND_POLL)
             ? ParseMode::HTML
             : null;
-        $target = self::wizardMessageTarget($bot, $deps, $telegramId);
+        $disableLinkPreview = $step === 'preview';
+        $forceNewMessage = GroupFlowSession::isGroupContext($ctx) && $step === 'preview';
+        $target = $forceNewMessage ? null : self::wizardMessageTarget($bot, $deps, $telegramId);
         $targetChatId = $bot->chatId() ?? $telegramId;
         if ($target !== null) {
             $targetChatId = (int) $target['chat_id'];
@@ -397,6 +510,7 @@ final class BroadcastWizardHandler
                 $keyboard,
                 $targetChatId,
                 $parseMode,
+                $disableLinkPreview,
             );
             if ($message !== null) {
                 self::persistWizardMessage($deps, $telegramId, (int) $message->message_id);
@@ -415,6 +529,7 @@ final class BroadcastWizardHandler
             $text,
             $keyboard,
             $parseMode,
+            $disableLinkPreview,
         );
         InlineMenuHelper::trackEditedMenu(
             $deps->interactiveMenus,

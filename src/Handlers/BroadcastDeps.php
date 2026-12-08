@@ -10,6 +10,7 @@ use App\Repositories\UserFlowRepository;
 use App\Repositories\UserRepository;
 use App\Services\BroadcastDeliveryService;
 use App\Services\BroadcastKeyboardBuilder;
+use App\Services\BroadcastMessageComposer;
 use App\Services\BroadcastStatusPresenter;
 use App\Services\UserRolePresenter;
 use App\Telegram\InteractiveMenuService;
@@ -26,6 +27,7 @@ final class BroadcastDeps
         public readonly TextRepository $texts,
         public readonly InteractiveMenuService $interactiveMenus,
         public readonly BroadcastDeliveryService $delivery,
+        public readonly BroadcastMessageComposer $messageComposer,
         public readonly BroadcastStatusPresenter $statusPresenter,
         public readonly BroadcastKeyboardBuilder $keyboards,
         public readonly UserRolePresenter $rolePresenter,

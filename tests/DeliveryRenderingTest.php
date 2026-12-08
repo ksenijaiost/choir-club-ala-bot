@@ -24,6 +24,7 @@ use App\Services\AccessControl;
 use App\Services\AdminChatResolver;
 use App\Services\BroadcastDeliveryService;
 use App\Services\BroadcastKeyboardBuilder;
+use App\Services\BroadcastMessageComposer;
 use App\Services\BroadcastStatusPresenter;
 use App\Services\ProgramDeliveryService;
 use App\Services\ProgramMessageBuilder;
@@ -183,7 +184,8 @@ final class DeliveryRenderingTest extends TestCase
         $rolePresenter = new UserRolePresenter($texts);
         $keyboards = new BroadcastKeyboardBuilder($texts);
         $outbound = new ThrowingRecordingTelegramOutbound(self::BLOCKED_TG);
-        $delivery = new BroadcastDeliveryService($users, $broadcasts, $texts, $rolePresenter, $keyboards, $outbound);
+        $composer = new BroadcastMessageComposer($texts, $rolePresenter);
+        $delivery = new BroadcastDeliveryService($config, $users, $broadcasts, $texts, $rolePresenter, $keyboards, $outbound, $composer);
         $handlerDeps = new \App\Handlers\BroadcastDeps(
             $config,
             $users,
@@ -192,6 +194,7 @@ final class DeliveryRenderingTest extends TestCase
             $texts,
             new InteractiveMenuService(new UserOpenMenuRepository($pdo)),
             $delivery,
+            $composer,
             new BroadcastStatusPresenter($texts, $broadcasts, $users),
             $keyboards,
             $rolePresenter,

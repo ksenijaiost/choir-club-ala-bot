@@ -46,6 +46,7 @@ use App\Services\RehearsalRsvpStatusPresenter;
 use App\Services\RehearsalRsvpStatusService;
 use App\Services\BroadcastDeliveryService;
 use App\Services\BroadcastKeyboardBuilder;
+use App\Services\BroadcastMessageComposer;
 use App\Services\BroadcastStatusPresenter;
 use App\Services\MaterialNotificationService;
 use App\Services\MemeService;
@@ -208,13 +209,16 @@ final class HandlerRegistry
 
         $broadcastRepo = new BroadcastRepository($pdo);
         $broadcastKeyboards = new BroadcastKeyboardBuilder($texts);
+        $broadcastComposer = new BroadcastMessageComposer($texts, $rolePresenter);
         $broadcastDelivery = new BroadcastDeliveryService(
+            $config,
             $users,
             $broadcastRepo,
             $texts,
             $rolePresenter,
             $broadcastKeyboards,
             $outbound,
+            $broadcastComposer,
         );
         $broadcastStatus = new BroadcastStatusPresenter($texts, $broadcastRepo, $users);
         $broadcast = new BroadcastDeps(
@@ -225,6 +229,7 @@ final class HandlerRegistry
             $texts,
             $interactiveMenus,
             $broadcastDelivery,
+            $broadcastComposer,
             $broadcastStatus,
             $broadcastKeyboards,
             $rolePresenter,

@@ -12,6 +12,33 @@ final class ErrorLog
 {
     private const MAX_TRACE_LINES = 20;
 
+    /**
+     * @param array<string, mixed> $context
+     */
+    public static function note(Config $config, string $message, array $context = []): void
+    {
+        try {
+            $dir = Bootstrap::basePath() . '/storage/logs';
+            if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) {
+                return;
+            }
+
+            $tz = new \DateTimeZone($config->timezone);
+            $day = (new \DateTimeImmutable('now', $tz))->format('Y-m-d');
+            $path = $dir . '/bot-' . $day . '.log';
+            $ts = (new \DateTimeImmutable('now', $tz))->format('Y-m-d H:i:s');
+            $message = self::redact($config, $message);
+            $parts = ["[{$ts}]", 'NOTE', $message];
+            foreach ($context as $key => $value) {
+                if ($value !== null && $value !== '') {
+                    $parts[] = $key . '=' . self::redact($config, (string) $value);
+                }
+            }
+            @file_put_contents($path, implode(' | ', $parts) . "\n", FILE_APPEND | LOCK_EX);
+        } catch (\Throwable) {
+        }
+    }
+
     public static function log(Config $config, \Throwable $e, array $context = []): void
     {
         try {

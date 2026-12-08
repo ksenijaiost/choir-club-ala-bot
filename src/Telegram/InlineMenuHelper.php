@@ -144,15 +144,16 @@ final class InlineMenuHelper
         InlineKeyboardMarkup $keyboard,
         ?int $chatId = null,
         ?ParseMode $parseMode = null,
+        bool $disableLinkPreview = false,
     ): ?Message {
         if (!self::keyboardHasCloseButton($keyboard)) {
-            return SafeTelegram::sendMessage($bot, $text, $chatId, $keyboard, $parseMode);
+            return SafeTelegram::sendMessage($bot, $text, $chatId, $keyboard, $parseMode, $disableLinkPreview);
         }
 
         $chatId ??= $bot->chatId() ?? $ownerTelegramId;
         $menus->dismissPrevious($bot, $ownerTelegramId, $chatId);
 
-        $message = SafeTelegram::sendMessage($bot, $text, $chatId, $keyboard, $parseMode);
+        $message = SafeTelegram::sendMessage($bot, $text, $chatId, $keyboard, $parseMode, $disableLinkPreview);
 
         if ($message !== null) {
             $menus->recordOpen($ownerTelegramId, $chatId, $message->message_id);
