@@ -25,7 +25,7 @@ final class BotCommandsRegistrationTest extends TestCase
         self::assertSame([null, 'ru'], $this->languageCodesFromSetMyCommands($bot));
 
         $commandsJson = $this->firstSetMyCommandsPayload($bot)['commands'] ?? '[]';
-        foreach (['start', 'help', 'song', 'recordings', 'profile', 'about', 'programs', 'programs_edit', 'intro'] as $name) {
+        foreach (['start', 'help', 'song', 'recordings', 'profile', 'about', 'programs', 'programs_edit', 'intro', 'choir'] as $name) {
             self::assertStringContainsString('"command":"' . $name . '"', $commandsJson);
         }
         self::assertStringNotContainsString('"command":"stats"', $commandsJson);
@@ -42,14 +42,14 @@ final class BotCommandsRegistrationTest extends TestCase
         self::assertSame([null, 'ru'], $this->languageCodesFromSetMyCommands($bot));
 
         $commandsJson = $this->firstSetMyCommandsPayload($bot)['commands'] ?? '[]';
-        foreach (['notes', 'songs', 'members', 'edit', 'programs_edit', 'rsvp', 'broadcast', 'polls', 'stats', 'lists'] as $name) {
+        foreach (['notes', 'songs', 'members', 'edit', 'programs_edit', 'rsvp', 'broadcast', 'polls', 'stats', 'lists', 'choirinfo'] as $name) {
             self::assertStringContainsString('"command":"' . $name . '"', $commandsJson);
         }
         self::assertStringNotContainsString('"command":"translit"', $commandsJson);
 
         $decoded = json_decode($commandsJson, true);
         self::assertIsArray($decoded);
-        self::assertCount(10, $decoded);
+        self::assertCount(11, $decoded);
     }
 
     /**

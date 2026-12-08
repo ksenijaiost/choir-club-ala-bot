@@ -29,6 +29,7 @@ final class PrivateMenuCommandHandler
         ?ProgramDeps $programDeps,
         ?MemeDeps $memeDeps = null,
         ?ProfileIntroDeps $profileIntro = null,
+        ?ChoirSectionDeps $choir = null,
     ): void {
         foreach (['song', 'recordings', 'profile', 'about'] as $command) {
             $bot->onCommand($command, function (Nutgram $bot) use (
@@ -46,6 +47,7 @@ final class PrivateMenuCommandHandler
                 $programDeps,
                 $memeDeps,
                 $profileIntro,
+                $choir,
             ): void {
                 $chat = $bot->chat();
                 if ($chat === null || $chat->type !== ChatType::PRIVATE) {
@@ -121,6 +123,7 @@ final class PrivateMenuCommandHandler
                     $programDeps,
                     $memeDeps,
                     $profileIntro,
+                    $choir,
                     $user,
                     $label,
                 );

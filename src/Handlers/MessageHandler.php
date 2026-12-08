@@ -37,9 +37,10 @@ final class MessageHandler
         ?ErrorReportService $errorReports = null,
         ?MemeDeps $memeDeps = null,
         ?ProfileIntroDeps $profileIntro = null,
+        ?ChoirSectionDeps $choir = null,
         ?BotBlockedService $botBlocked = null,
     ): void {
-        $bot->onMessage(function (Nutgram $bot) use ($texts, $users, $access, $schedule, $attendance, $payments, $materials, $adminHistory, $adminChat, $broadcast, $programDeps, $errorReports, $memeDeps, $profileIntro, $botBlocked): void {
+        $bot->onMessage(function (Nutgram $bot) use ($texts, $users, $access, $schedule, $attendance, $payments, $materials, $adminHistory, $adminChat, $broadcast, $programDeps, $errorReports, $memeDeps, $profileIntro, $choir, $botBlocked): void {
             if ($bot->message()?->text === null) {
                 return;
             }
@@ -144,6 +145,7 @@ final class MessageHandler
                         $programDeps,
                         $memeDeps,
                         $profileIntro,
+                        $choir,
                         $user,
                         $text,
                     );
@@ -189,6 +191,15 @@ final class MessageHandler
                 if ($telegramId !== null && AttendanceMemberHandler::handleFlowMessage(
                     $bot,
                     $attendance,
+                    $telegramId,
+                    $text,
+                )) {
+                    return;
+                }
+
+                if ($choir !== null && $telegramId !== null && ChoirSectionHandler::handleFlowMessage(
+                    $bot,
+                    $choir,
                     $telegramId,
                     $text,
                 )) {

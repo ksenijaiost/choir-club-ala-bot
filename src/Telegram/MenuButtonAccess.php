@@ -65,7 +65,7 @@ final class MenuButtonAccess
         }
 
         if ($label === $texts->get('menu.daily_meme')
-            || $label === $texts->get('menu.daily_intro')) {
+            || $label === $texts->get('menu.our_choir')) {
             return ($user['status'] ?? '') === UserStatus::ACTIVE;
         }
 

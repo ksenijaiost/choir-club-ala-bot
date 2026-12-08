@@ -40,8 +40,13 @@ final class IntroDayHandler
     /**
      * @param array<string, mixed> $user
      */
-    public static function deliver(Nutgram $bot, ProfileIntroDeps $deps, array $user): void
-    {
+    public static function deliver(
+        Nutgram $bot,
+        ProfileIntroDeps $deps,
+        array $user,
+        ?string $backCallback = null,
+        ?string $backLabel = null,
+    ): void {
         $viewerId = (int) ($user['id'] ?? 0);
         $pick = $deps->introDay->pickNext($viewerId);
         if (($pick['status'] ?? '') === 'no_more') {
@@ -67,7 +72,15 @@ final class IntroDayHandler
             return;
         }
 
-        self::sendIntroCard($bot, $deps, $user, $pick['subject'], (bool) ($pick['show_all_complete_banner'] ?? false));
+        self::sendIntroCard(
+            $bot,
+            $deps,
+            $user,
+            $pick['subject'],
+            (bool) ($pick['show_all_complete_banner'] ?? false),
+            $backCallback,
+            $backLabel,
+        );
     }
 
     public static function handleCallback(Nutgram $bot, ProfileIntroDeps $deps, string $data, int $actorTelegramId): bool
@@ -97,6 +110,8 @@ final class IntroDayHandler
         array $viewer,
         array $subject,
         bool $showAllCompleteBanner,
+        ?string $backCallback = null,
+        ?string $backLabel = null,
     ): void {
         $chatId = (int) ($viewer['telegram_id'] ?? $bot->chatId() ?? 0);
         $prefix = null;
@@ -107,6 +122,14 @@ final class IntroDayHandler
         $keyboard = InlineKeyboardMarkup::make()->addRow(
             InlineKeyboardButton::make($deps->texts->get('intro.button_more'), callback_data: 'int:more'),
         );
+        if ($backCallback !== null && $backCallback !== '') {
+            $keyboard = $keyboard->addRow(
+                InlineKeyboardButton::make(
+                    $backLabel ?? $deps->texts->get('choir.back_to_hub'),
+                    callback_data: $backCallback,
+                ),
+            );
+        }
 
         $deps->cards->sendCard(
             $bot,

@@ -32,7 +32,7 @@ final class ProfileCardService
      * @param array<string, mixed> $subject
      * @param array<string, mixed>|null $viewer
      */
-    public function buildHeaderHtml(array $subject, ?array $viewer, bool $viewerIsAdmin): string
+    public function buildHeaderHtml(array $subject, ?array $viewer, bool $viewerIsAdmin, bool $hideTelegramLine = false): string
     {
         $lines = [];
         $display = TelegramHtml::escape($this->roles->displayNameWithBadge($subject));
@@ -44,9 +44,13 @@ final class ProfileCardService
             $lines[] = TelegramHtml::escape(trim($first . ' ' . $last));
         }
 
-        $partLabel = VoicePartRules::partLabelForDisplay($this->texts, $subject);
-        if ($partLabel !== null && $partLabel !== '') {
-            $lines[] = TelegramHtml::escape($this->texts->get('profile.card_part_line', ['part' => $partLabel]));
+        if (VoicePartRules::isConductor($subject)) {
+            $lines[] = TelegramHtml::escape($this->texts->get('profile.card_conductor_line'));
+        } else {
+            $partLabel = VoicePartRules::partLabelForDisplay($this->texts, $subject);
+            if ($partLabel !== null && $partLabel !== '') {
+                $lines[] = TelegramHtml::escape($this->texts->get('profile.card_part_line', ['part' => $partLabel]));
+            }
         }
 
         $showYear = $viewer !== null
@@ -57,9 +61,11 @@ final class ProfileCardService
             $lines[] = TelegramHtml::escape('🎂 ' . $birthday);
         }
 
-        $telegramLine = $this->telegramLine($subject);
-        if ($telegramLine !== '') {
-            $lines[] = $telegramLine;
+        if (!$hideTelegramLine) {
+            $telegramLine = $this->telegramLine($subject);
+            if ($telegramLine !== '') {
+                $lines[] = $telegramLine;
+            }
         }
 
         return implode("\n", $lines);
@@ -83,6 +89,35 @@ final class ProfileCardService
     /**
      * @param array<string, mixed> $subject
      */
+    /**
+     * Карточка для раздела «Наш хор»: без ника/ссылки, без года (кроме своей), без админ-режима.
+     *
+     * @param array<string, mixed> $subject
+     * @param array<string, mixed>|null $viewer
+     */
+    public function sendPeerCard(
+        Nutgram $bot,
+        int $chatId,
+        array $subject,
+        ?array $viewer,
+        ?InlineKeyboardMarkup $keyboard = null,
+        ?string $keyboardAnchorText = null,
+        ?string $emptyAboutFallback = null,
+    ): void {
+        $this->sendCard(
+            $bot,
+            $chatId,
+            $subject,
+            $viewer,
+            false,
+            $keyboard,
+            null,
+            $keyboardAnchorText,
+            hideTelegramLine: true,
+            emptyAboutFallback: $emptyAboutFallback,
+        );
+    }
+
     public function sendCard(
         Nutgram $bot,
         int $chatId,
@@ -92,13 +127,18 @@ final class ProfileCardService
         ?InlineKeyboardMarkup $keyboard = null,
         ?string $prefixHtml = null,
         ?string $keyboardAnchorText = null,
+        bool $hideTelegramLine = false,
+        ?string $emptyAboutFallback = null,
     ): void {
-        $header = $this->buildHeaderHtml($subject, $viewer, $viewerIsAdmin);
+        $header = $this->buildHeaderHtml($subject, $viewer, $viewerIsAdmin, $hideTelegramLine);
         if ($prefixHtml !== null && $prefixHtml !== '') {
             $header = $prefixHtml . "\n\n" . $header;
         }
 
         $aboutHtml = trim((string) ($subject['about_text'] ?? ''));
+        if ($aboutHtml === '' && $emptyAboutFallback !== null && !$this->subjectHasPublicContent($subject)) {
+            $aboutHtml = TelegramHtml::escape($emptyAboutFallback);
+        }
         $captionPlan = $this->planPhotoCaption($header, $aboutHtml);
 
         $photoIds = array_map(
@@ -260,6 +300,27 @@ final class ProfileCardService
                 'chat_id' => (string) $chatId,
             ]);
         }
+    }
+
+    /**
+     * @param array<string, mixed> $subject
+     */
+    private function subjectHasPublicContent(array $subject): bool
+    {
+        if (trim((string) ($subject['about_text'] ?? '')) !== '') {
+            return true;
+        }
+        if (trim((string) ($subject['real_first_name'] ?? '')) !== ''
+            || trim((string) ($subject['real_last_name'] ?? '')) !== '') {
+            return true;
+        }
+        $day = (int) ($subject['birth_day'] ?? 0);
+        $month = (int) ($subject['birth_month'] ?? 0);
+        if ($day > 0 && $month > 0) {
+            return true;
+        }
+
+        return $this->photos->listForUser((int) ($subject['id'] ?? 0)) !== [];
     }
 
     /**

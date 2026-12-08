@@ -116,7 +116,7 @@ final class MenuKeyboard
         }
 
         $rows[] = [
-            $texts->get('menu.daily_intro'),
+            $texts->get('menu.our_choir'),
             $texts->get('menu.daily_meme'),
         ];
 
@@ -177,7 +177,7 @@ final class MenuKeyboard
             $texts->get('menu.broadcasts_list'),
             $texts->get('menu.programs'),
             $texts->get('menu.memes'),
-            $texts->get('menu.daily_intro'),
+            $texts->get('menu.our_choir'),
             $texts->get('menu.daily_meme'),
             $texts->get('menu.participant_lists'),
         ];

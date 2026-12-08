@@ -59,10 +59,11 @@ final class CallbackQueryHandler
         StatsPresenter $statsPresenter,
         ?MemeDeps $memeDeps = null,
         ?ProfileIntroDeps $profileIntro = null,
+        ?ChoirSectionDeps $choir = null,
         ?BotBlockedService $botBlocked = null,
         ?BotBlockedPresenter $botBlockedPresenter = null,
     ): void {
-        $bot->onCallbackQuery(function (Nutgram $bot) use ($texts, $config, $users, $registrations, $access, $blocks, $exclusions, $userActions, $schedule, $attendance, $payments, $materials, $adminHistory, $adminChat, $broadcast, $programDeps, $interactiveMenus, $errorReports, $statsPresenter, $memeDeps, $profileIntro, $botBlocked, $botBlockedPresenter): void {
+        $bot->onCallbackQuery(function (Nutgram $bot) use ($texts, $config, $users, $registrations, $access, $blocks, $exclusions, $userActions, $schedule, $attendance, $payments, $materials, $adminHistory, $adminChat, $broadcast, $programDeps, $interactiveMenus, $errorReports, $statsPresenter, $memeDeps, $profileIntro, $choir, $botBlocked, $botBlockedPresenter): void {
             $callback = $bot->callbackQuery();
             if ($callback === null) {
                 return;
@@ -308,6 +309,12 @@ final class CallbackQueryHandler
                 if ($actorRow !== null) {
                     AdminHistoryHandler::handleCallback($bot, $adminHistory, $access, $actorRow, $data);
                 }
+
+                return;
+            }
+
+            if (str_starts_with($data, 'chr:') && $choir !== null) {
+                ChoirSectionHandler::handleCallback($bot, $choir, $data, $actorTelegramId);
 
                 return;
             }

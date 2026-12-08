@@ -247,6 +247,7 @@ final class UserActionRecorder
             'admin_chat',
             'broadcast',
             'broadcasts_list',
+            'our_choir',
         ] as $key) {
             try {
                 $labels[] = $this->texts->get('menu.' . $key);

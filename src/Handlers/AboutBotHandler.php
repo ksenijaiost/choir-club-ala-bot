@@ -204,8 +204,14 @@ final class AboutBotHandler
             ]),
             'intro_about_member' => $texts->get('memes.intro_about_member', [
                 'btn_my_profile' => $texts->get('menu.my_profile'),
-                'btn_daily_intro' => $texts->get('menu.daily_intro'),
+                'btn_our_choir' => $texts->get('menu.our_choir'),
+                'btn_daily_intro' => $texts->get('choir.button_intro'),
                 'cmd_intro' => $texts->get('commands.intro'),
+                'cmd_choir' => $texts->get('commands.choir'),
+            ]),
+            'choir_about_admin' => $texts->get('about.choir_admin', [
+                'btn_our_choir' => $texts->get('menu.our_choir'),
+                'cmd_choirinfo' => $texts->get('commands.choirinfo'),
             ]),
             'lists_about_admin' => $texts->get('memes.lists_about_admin', [
                 'btn_participant_lists' => $texts->get('menu.participant_lists'),
