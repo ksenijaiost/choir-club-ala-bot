@@ -340,7 +340,8 @@ final class ProgramRepository
     public function markNotified(int $id): void
     {
         $stmt = $this->pdo->prepare(
-            'UPDATE programs SET notified_at = CURRENT_TIMESTAMP, changed_since_notify = 0, updated_at = CURRENT_TIMESTAMP
+            'UPDATE programs SET first_notified_at = COALESCE(first_notified_at, CURRENT_TIMESTAMP),
+                notified_at = CURRENT_TIMESTAMP, changed_since_notify = 0, updated_at = CURRENT_TIMESTAMP
              WHERE id = ?'
         );
         $stmt->execute([$id]);

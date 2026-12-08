@@ -222,6 +222,10 @@ final class ChoirSectionHandler
             return self::finishUsernameSearch($bot, $deps, $telegramId, $text);
         }
 
+        if (!ChoirInfoAdminHandler::isManageFlow($flow)) {
+            return false;
+        }
+
         return ChoirInfoAdminHandler::handleFlowMessage($bot, $deps, $telegramId, $text, $state);
     }
 

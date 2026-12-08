@@ -24,6 +24,18 @@ final class ChoirInfoAdminHandler
 
     public const FLOW_FACT_EDIT = 'choir_fact_edit';
 
+    private const MANAGE_FLOWS = [
+        self::FLOW_HISTORY_TEXT,
+        self::FLOW_HISTORY_PHOTO,
+        self::FLOW_FACT_ADD,
+        self::FLOW_FACT_EDIT,
+    ];
+
+    public static function isManageFlow(string $flow): bool
+    {
+        return in_array($flow, self::MANAGE_FLOWS, true);
+    }
+
     public const HISTORY_TEXT_MAX = 4000;
 
     public const FACT_TEXT_MAX = 1000;
@@ -199,6 +211,11 @@ final class ChoirInfoAdminHandler
         string $text,
         array $state,
     ): bool {
+        $flow = (string) ($state['flow'] ?? '');
+        if (!self::isManageFlow($flow)) {
+            return false;
+        }
+
         $user = $deps->profile->users->findByTelegramId($telegramId);
         if ($user === null || !$deps->profile->access->canManageChoirInfo($user)) {
             $deps->profile->flows->clear($telegramId);
@@ -213,7 +230,6 @@ final class ChoirInfoAdminHandler
             return true;
         }
 
-        $flow = (string) ($state['flow'] ?? '');
         if ($flow === self::FLOW_HISTORY_TEXT) {
             return self::handleHistoryTextDraft($bot, $deps, $user, $telegramId, $text, $state);
         }
@@ -237,6 +253,8 @@ final class ChoirInfoAdminHandler
 
         $user = $deps->profile->users->findByTelegramId($telegramId);
         if ($user === null || !$deps->profile->access->canManageChoirInfo($user)) {
+            $deps->profile->flows->clear($telegramId);
+
             return;
         }
 

@@ -98,7 +98,9 @@ final class SecretAchievementsTest extends TestCase
 
         $programs = new ProgramRepository($pdo);
         $programId = $programs->create('Тест', (int) $member['id'], '2030-03-01');
-        $pdo->prepare('UPDATE programs SET notified_at = ? WHERE id = ?')->execute(['2030-02-01 09:00:00', $programId]);
+        $pdo->prepare(
+            'UPDATE programs SET first_notified_at = ?, notified_at = ? WHERE id = ?',
+        )->execute(['2030-02-01 09:00:00', '2030-02-01 09:00:00', $programId]);
 
         $configSoon = $this->testConfig(fakeNow: '2030-02-01T10:00:00+05:00');
         $achievements = AchievementServiceFactory::make($configSoon, $pdo, $texts);
@@ -110,6 +112,55 @@ final class SecretAchievementsTest extends TestCase
         self::assertNotNull($other);
         AchievementServiceFactory::make($configLate, $pdo, $texts)->onProgramRecordingsFetched($other, $programId, $configLate);
         self::assertSame(1, count((new UserAchievementRepository($pdo))->listCodesForUser((int) $member['id'])));
+    }
+
+    public function testFastLearnerUsesFirstNotifyNotReNotify(): void
+    {
+        $texts = TextRepository::fromFile(dirname(__DIR__) . '/texts/ru.json');
+        $pdo = $this->pdo();
+        $users = new UserRepository($pdo);
+        $users->create(822, 'Старый', 'tenor', UserRole::MEMBER, UserStatus::ACTIVE);
+        $member = $users->findByTelegramId(822);
+        self::assertNotNull($member);
+
+        $programs = new ProgramRepository($pdo);
+        $programId = $programs->create('Старая', (int) $member['id'], '2030-04-01');
+        $pdo->prepare(
+            'UPDATE programs SET first_notified_at = ?, notified_at = ? WHERE id = ?',
+        )->execute(['2030-03-01 09:00:00', '2030-03-04 09:00:00', $programId]);
+
+        $configNow = $this->testConfig(fakeNow: '2030-03-04T10:00:00+05:00');
+        AchievementServiceFactory::make($configNow, $pdo, $texts)->onProgramRecordingsFetched($member, $programId, $configNow);
+        self::assertFalse((new UserAchievementRepository($pdo))->hasAward((int) $member['id'], SecretAchievements::FAST_LEARNER));
+    }
+
+    public function testFastLearnerWithinHourOfFirstNotify(): void
+    {
+        $texts = TextRepository::fromFile(dirname(__DIR__) . '/texts/ru.json');
+        $pdo = $this->pdo();
+        $users = new UserRepository($pdo);
+        $users->create(823, 'Свежий', 'tenor', UserRole::MEMBER, UserStatus::ACTIVE);
+        $member = $users->findByTelegramId(823);
+        self::assertNotNull($member);
+
+        $programs = new ProgramRepository($pdo);
+        $programId = $programs->create('Новая', (int) $member['id'], '2030-05-01');
+        $programs->markNotified($programId);
+        $pdo->prepare('UPDATE programs SET first_notified_at = ? WHERE id = ?')->execute(['2030-04-30 11:00:00', $programId]);
+
+        $configNow = $this->testConfig(fakeNow: '2030-04-30T11:30:00+05:00');
+        AchievementServiceFactory::make($configNow, $pdo, $texts)->onProgramRecordingsFetched($member, $programId, $configNow);
+        self::assertTrue((new UserAchievementRepository($pdo))->hasAward((int) $member['id'], SecretAchievements::FAST_LEARNER));
+    }
+
+    public function testMigration034AddsFirstNotifiedAt(): void
+    {
+        $pdo = $this->pdo();
+        $columns = [];
+        foreach ($pdo->query('PRAGMA table_info(programs)') as $row) {
+            $columns[] = (string) $row['name'];
+        }
+        self::assertContains('first_notified_at', $columns);
     }
 
     public function testPunctualPayerExcludesConductorAndLateConfirm(): void
