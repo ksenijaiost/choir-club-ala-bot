@@ -36,6 +36,7 @@ final class Connection
         );
 
         $pdo = new \PDO($dsn, $config->dbUsername, $config->dbPassword);
+        $pdo->exec('SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci');
 
         return self::configure($pdo);
     }
