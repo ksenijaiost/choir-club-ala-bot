@@ -11,6 +11,7 @@ use App\Telegram\MemeMediaExtractor;
 use App\Telegram\SafeTelegram;
 use App\Telegram\TelegramHtml;
 use SergiX44\Nutgram\Nutgram;
+use SergiX44\Nutgram\Telegram\Properties\ParseMode;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardButton;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardMarkup;
 use SergiX44\Nutgram\Telegram\Types\Message\Message;
@@ -26,8 +27,6 @@ final class ProfileExtendedHandler
     public const FLOW_PHOTOS = 'profile_photos';
 
     private const REAL_NAME_MAX = 50;
-
-    private const ABOUT_MAX = 700;
 
     public static function profileActionKeyboard(ProfileIntroDeps $deps): InlineKeyboardMarkup
     {
@@ -66,7 +65,10 @@ final class ProfileExtendedHandler
             return false;
         }
 
-        $extended = ['prf:rf', 'prf:bd', 'prf:ph', 'prf:ab', 'prf:vw'];
+        $extended = [
+            'prf:rf', 'prf:bd', 'prf:ph', 'prf:ab', 'prf:vw',
+            'prf:back', 'prf:ab:n', 'prf:ab:e', 'prf:ab:a',
+        ];
         if (!in_array($data, $extended, true)
             && !str_starts_with($data, 'prf:cl:')
             && !str_starts_with($data, 'prf:ph:')
@@ -77,6 +79,13 @@ final class ProfileExtendedHandler
         $user = $deps->users->findByTelegramId($actorTelegramId);
         if ($user === null) {
             SafeTelegram::answerCallbackQuery($bot);
+
+            return true;
+        }
+
+        if ($data === 'prf:back') {
+            SafeTelegram::answerCallbackQuery($bot);
+            self::reopenProfile($bot, $deps, $user);
 
             return true;
         }
@@ -108,7 +117,30 @@ final class ProfileExtendedHandler
         if ($data === 'prf:ab') {
             SafeTelegram::answerCallbackQuery($bot);
             CallbackUi::clearKeyboard($bot);
-            self::beginAbout($bot, $deps, $actorTelegramId);
+            self::openAboutEntry($bot, $deps, $actorTelegramId, $user);
+
+            return true;
+        }
+
+        if ($data === 'prf:ab:n') {
+            SafeTelegram::answerCallbackQuery($bot);
+            self::beginAboutFresh($bot, $deps, $actorTelegramId);
+
+            return true;
+        }
+
+        if ($data === 'prf:ab:e') {
+            SafeTelegram::answerCallbackQuery($bot);
+            self::beginAboutEdit($bot, $deps, $actorTelegramId, $user);
+
+            return true;
+        }
+
+        if ($data === 'prf:ab:a') {
+            $deps->flows->set($actorTelegramId, self::FLOW_ABOUT, ['mode' => 'append']);
+            SafeTelegram::answerCallbackQuery($bot, [
+                'text' => $deps->texts->get('profile.about_append_mode_hint'),
+            ]);
 
             return true;
         }
@@ -184,7 +216,7 @@ final class ProfileExtendedHandler
             return self::handleBirthdayInput($bot, $deps, $telegramId, $text);
         }
         if ($flow === self::FLOW_ABOUT) {
-            return self::handleAboutInput($bot, $deps, $telegramId, $text, $htmlBody);
+            return self::handleAboutInput($bot, $deps, $telegramId, $text, $htmlBody, $state);
         }
 
         return false;
@@ -238,14 +270,80 @@ final class ProfileExtendedHandler
         return true;
     }
 
+    /**
+     * @param array<string, mixed> $user
+     */
     private static function sendPreview(Nutgram $bot, ProfileIntroDeps $deps, array $user): void
     {
+        $keyboard = InlineKeyboardMarkup::make()->addRow(
+            InlineKeyboardButton::make($deps->texts->get('profile.button_back_to_profile'), callback_data: 'prf:back'),
+        );
+
         $deps->cards->sendCard(
             $bot,
             (int) ($user['telegram_id'] ?? $bot->chatId() ?? 0),
             $user,
             $user,
             $deps->access->canViewParticipantLists($user),
+            $keyboard,
+        );
+    }
+
+    /**
+     * @param array<string, mixed> $user
+     */
+    private static function openAboutEntry(Nutgram $bot, ProfileIntroDeps $deps, int $telegramId, array $user): void
+    {
+        $about = trim((string) ($user['about_text'] ?? ''));
+        if ($about === '') {
+            self::beginAboutFresh($bot, $deps, $telegramId);
+
+            return;
+        }
+
+        $keyboard = InlineKeyboardMarkup::make()
+            ->addRow(
+                InlineKeyboardButton::make($deps->texts->get('profile.about_mode_fresh'), callback_data: 'prf:ab:n'),
+                InlineKeyboardButton::make($deps->texts->get('profile.about_mode_edit'), callback_data: 'prf:ab:e'),
+            );
+        InlineMenuHelper::sendInteractiveMenu(
+            $bot,
+            $deps->interactiveMenus,
+            $telegramId,
+            $deps->texts->get('profile.about_choose_mode'),
+            InlineMenuHelper::appendFooter($keyboard, $deps->texts),
+        );
+    }
+
+    private static function beginAboutFresh(Nutgram $bot, ProfileIntroDeps $deps, int $telegramId): void
+    {
+        $deps->flows->set($telegramId, self::FLOW_ABOUT, ['mode' => 'fresh']);
+        InlineMenuHelper::sendInteractiveMenu(
+            $bot,
+            $deps->interactiveMenus,
+            $telegramId,
+            $deps->texts->get('profile.ask_about'),
+            self::fieldEditKeyboard($deps, 'prf:cl:ab'),
+        );
+    }
+
+    /**
+     * @param array<string, mixed> $user
+     */
+    private static function beginAboutEdit(Nutgram $bot, ProfileIntroDeps $deps, int $telegramId, array $user): void
+    {
+        $stored = trim((string) ($user['about_text'] ?? ''));
+        if ($stored !== '') {
+            SafeTelegram::sendMessage($bot, $stored, $telegramId, null, ParseMode::HTML, true);
+        }
+
+        $deps->flows->set($telegramId, self::FLOW_ABOUT, ['mode' => 'replace']);
+        InlineMenuHelper::sendInteractiveMenu(
+            $bot,
+            $deps->interactiveMenus,
+            $telegramId,
+            $deps->texts->get('profile.ask_about_edit'),
+            self::aboutEditKeyboard($deps),
         );
     }
 
@@ -271,19 +369,6 @@ final class ProfileExtendedHandler
             $deps->interactiveMenus,
             $telegramId,
             $deps->texts->get('profile.ask_birthday'),
-            $keyboard,
-        );
-    }
-
-    private static function beginAbout(Nutgram $bot, ProfileIntroDeps $deps, int $telegramId): void
-    {
-        $deps->flows->set($telegramId, self::FLOW_ABOUT, []);
-        $keyboard = self::fieldEditKeyboard($deps, 'prf:cl:ab');
-        InlineMenuHelper::sendInteractiveMenu(
-            $bot,
-            $deps->interactiveMenus,
-            $telegramId,
-            $deps->texts->get('profile.ask_about'),
             $keyboard,
         );
     }
@@ -321,6 +406,20 @@ final class ProfileExtendedHandler
             InlineKeyboardMarkup::make()->addRow(
                 InlineKeyboardButton::make($deps->texts->get('profile.button_clear_field'), callback_data: $clearCallback),
             ),
+            $deps->texts,
+        );
+    }
+
+    private static function aboutEditKeyboard(ProfileIntroDeps $deps): InlineKeyboardMarkup
+    {
+        return InlineMenuHelper::appendFooter(
+            InlineKeyboardMarkup::make()
+                ->addRow(
+                    InlineKeyboardButton::make($deps->texts->get('profile.about_append'), callback_data: 'prf:ab:a'),
+                )
+                ->addRow(
+                    InlineKeyboardButton::make($deps->texts->get('profile.button_clear_field'), callback_data: 'prf:cl:ab'),
+                ),
             $deps->texts,
         );
     }
@@ -389,26 +488,63 @@ final class ProfileExtendedHandler
         return true;
     }
 
+    /**
+     * @param array{flow: string, context: array<string, mixed>} $state
+     */
     private static function handleAboutInput(
         Nutgram $bot,
         ProfileIntroDeps $deps,
         int $telegramId,
         string $text,
         ?string $htmlBody,
+        array $state,
     ): bool {
-        if (mb_strlen($text) > self::ABOUT_MAX) {
-            SafeTelegram::sendMessage($bot, $deps->texts->get('profile.about_invalid'));
+        $trimmed = trim($text);
+        if ($trimmed === '') {
+            SafeTelegram::sendMessage($bot, $deps->texts->get('profile.about_empty'));
 
             return true;
         }
 
-        $stored = ($htmlBody !== null && $htmlBody !== '') ? $htmlBody : TelegramHtml::escape($text);
-
+        $mode = (string) ($state['context']['mode'] ?? 'fresh');
         $user = $deps->users->findByTelegramId($telegramId);
         if ($user === null) {
             $deps->flows->clear($telegramId);
 
             return true;
+        }
+
+        $max = TelegramHtml::ABOUT_MAX_VISIBLE_CHARS;
+        $fragment = TelegramHtml::sanitizeUserHtml($htmlBody, $trimmed);
+
+        if ($mode === 'append') {
+            $existing = trim((string) ($user['about_text'] ?? ''));
+            $combinedVisible = mb_strlen(TelegramHtml::plainText($existing))
+                + ($existing !== '' ? 1 : 0)
+                + mb_strlen($trimmed);
+            if ($combinedVisible > $max) {
+                SafeTelegram::sendMessage($bot, $deps->texts->get('profile.about_too_long_combined', [
+                    'n' => (string) $combinedVisible,
+                    'max' => (string) $max,
+                    'diff' => (string) ($combinedVisible - $max),
+                ]));
+
+                return true;
+            }
+
+            $stored = $existing !== '' ? $existing . "\n" . $fragment : $fragment;
+        } else {
+            if (mb_strlen($trimmed) > $max) {
+                SafeTelegram::sendMessage($bot, $deps->texts->get('profile.about_too_long', [
+                    'n' => (string) mb_strlen($trimmed),
+                    'max' => (string) $max,
+                    'diff' => (string) (mb_strlen($trimmed) - $max),
+                ]));
+
+                return true;
+            }
+
+            $stored = $fragment;
         }
 
         $deps->users->updateAboutText((int) $user['id'], $stored);

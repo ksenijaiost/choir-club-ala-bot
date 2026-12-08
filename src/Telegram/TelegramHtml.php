@@ -10,9 +10,39 @@ use SergiX44\Nutgram\Telegram\Types\User\User;
 
 final class TelegramHtml
 {
+    public const ABOUT_MAX_VISIBLE_CHARS = 4000;
+
     public static function escape(string $text): string
     {
         return htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    }
+
+    public static function plainText(string $htmlOrText): string
+    {
+        $decoded = html_entity_decode(strip_tags($htmlOrText), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+        return trim($decoded);
+    }
+
+    public static function visibleLength(string $htmlOrText): int
+    {
+        return mb_strlen(self::plainText($htmlOrText));
+    }
+
+    public static function stripPremiumEmojiTags(string $html): string
+    {
+        $stripped = preg_replace('/<tg-emoji\b[^>]*>(.*?)<\/tg-emoji>/isu', '$1', $html);
+
+        return $stripped ?? $html;
+    }
+
+    public static function sanitizeUserHtml(?string $html, string $plainFallback): string
+    {
+        if ($html !== null && $html !== '') {
+            return self::stripPremiumEmojiTags($html);
+        }
+
+        return self::escape($plainFallback);
     }
 
     public static function fromMessage(?Message $message): ?string
@@ -85,7 +115,9 @@ final class TelegramHtml
             $parts[] = self::escape(self::utf16Substring($text, $cursor, $textLen - $cursor));
         }
 
-        return implode('', $parts);
+        $html = implode('', $parts);
+
+        return self::stripPremiumEmojiTags($html);
     }
 
     private static function wrapEntity(MessageEntity $entity, string $escapedInner): string
@@ -105,6 +137,7 @@ final class TelegramHtml
             'pre' => '<pre>' . $escapedInner . '</pre>',
             'text_link' => '<a href="' . self::escapeAttribute((string) ($entity->url ?? '')) . '">' . $escapedInner . '</a>',
             'text_mention' => '<a href="tg://user?id=' . (int) ($entity->user?->id ?? 0) . '">' . $escapedInner . '</a>',
+            'custom_emoji' => $escapedInner,
             default => $escapedInner,
         };
     }

@@ -64,6 +64,7 @@ final class ParticipantListService
         }
 
         $lines = [];
+        $shownRows = [];
         foreach ($parts as $code) {
             $group = $byPart[$code] ?? [];
             if ($group === []) {
@@ -77,6 +78,9 @@ final class ParticipantListService
                     'count' => (string) count($group),
                 ]);
             $lines[] = $header;
+            foreach ($group as $row) {
+                $shownRows[] = $row;
+            }
             foreach ($this->formatNames($group) as $line) {
                 $lines[] = $line;
             }
@@ -87,7 +91,7 @@ final class ParticipantListService
             array_pop($lines);
         }
 
-        $missing = $this->missingFiFooter($rows);
+        $missing = $this->missingFiFooter($shownRows);
         if ($missing !== null) {
             $lines[] = '';
             $lines[] = $missing;

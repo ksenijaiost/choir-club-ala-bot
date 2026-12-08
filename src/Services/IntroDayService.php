@@ -20,7 +20,7 @@ final class IntroDayService
 
     /**
      * @return array{
-     *   status: 'ok'|'empty',
+     *   status: 'ok'|'empty'|'no_more',
      *   subject?: array<string, mixed>,
      *   show_all_complete_banner?: bool
      * }
@@ -49,11 +49,15 @@ final class IntroDayService
         } else {
             $pool = $ids;
             $last = $state['last_shown_user_id'];
-            if ($last !== null && count($pool) > 1) {
-                $pool = array_values(array_filter($pool, static fn (int $id): bool => $id !== $last));
+            if ($last !== null) {
+                if (count($pool) > 1) {
+                    $pool = array_values(array_filter($pool, static fn (int $id): bool => $id !== $last));
+                } elseif ((int) $pool[0] === (int) $last) {
+                    return ['status' => 'no_more'];
+                }
             }
             if ($pool === []) {
-                $pool = $ids;
+                return ['status' => 'no_more'];
             }
             $pickId = $this->pickRandomId($pool);
             if (!$state['all_complete_notice_shown']) {

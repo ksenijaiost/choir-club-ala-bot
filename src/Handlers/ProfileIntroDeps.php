@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Handlers;
 
 use App\Config;
+use App\Repositories\JobDeliveryRepository;
 use App\Repositories\UserFlowRepository;
 use App\Repositories\UserProfilePhotoRepository;
 use App\Repositories\UserRepository;
@@ -13,6 +14,7 @@ use App\Services\IntroDayService;
 use App\Services\ParticipantListService;
 use App\Services\ProfileBirthdayFormatter;
 use App\Services\ProfileCardService;
+use App\Services\ProfileSummaryPresenter;
 use App\Services\UserRolePresenter;
 use App\Services\VoicePartMultiKeyboard;
 use App\Telegram\InteractiveMenuService;
@@ -34,6 +36,8 @@ final class ProfileIntroDeps
         public readonly ParticipantListService $participantLists,
         public readonly VoicePartMultiKeyboard $partPicker,
         public readonly UserRolePresenter $roles,
+        public readonly ProfileSummaryPresenter $summary,
+        public readonly JobDeliveryRepository $jobDeliveries,
     ) {
     }
 }
