@@ -7,7 +7,6 @@ namespace App\Handlers;
 use App\Domain\UserStatus;
 use App\Telegram\InlineMenuHelper;
 use App\Telegram\SafeTelegram;
-use App\Telegram\TelegramHtml;
 use SergiX44\Nutgram\Nutgram;
 use SergiX44\Nutgram\Telegram\Properties\ChatType;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardButton;
@@ -54,6 +53,11 @@ final class IntroDayHandler
 
             return;
         }
+        if (($pick['status'] ?? '') === 'all_complete') {
+            self::sendAllCompleteNotice($bot, $deps, $user, $backCallback, $backLabel);
+
+            return;
+        }
         if (($pick['status'] ?? '') !== 'ok' || !isset($pick['subject'])) {
             $keyboard = InlineKeyboardMarkup::make()->addRow(
                 InlineKeyboardButton::make(
@@ -72,15 +76,7 @@ final class IntroDayHandler
             return;
         }
 
-        self::sendIntroCard(
-            $bot,
-            $deps,
-            $user,
-            $pick['subject'],
-            (bool) ($pick['show_all_complete_banner'] ?? false),
-            $backCallback,
-            $backLabel,
-        );
+        self::sendIntroCard($bot, $deps, $user, $pick['subject'], $backCallback, $backLabel);
     }
 
     public static function handleCallback(Nutgram $bot, ProfileIntroDeps $deps, string $data, int $actorTelegramId): bool
@@ -101,6 +97,37 @@ final class IntroDayHandler
     }
 
     /**
+     * @param array<string, mixed> $user
+     */
+    private static function sendAllCompleteNotice(
+        Nutgram $bot,
+        ProfileIntroDeps $deps,
+        array $user,
+        ?string $backCallback = null,
+        ?string $backLabel = null,
+    ): void {
+        $keyboard = InlineKeyboardMarkup::make()->addRow(
+            InlineKeyboardButton::make($deps->texts->get('intro.button_more'), callback_data: 'int:more'),
+        );
+        if ($backCallback !== null && $backCallback !== '') {
+            $keyboard = $keyboard->addRow(
+                InlineKeyboardButton::make(
+                    $backLabel ?? $deps->texts->get('choir.back_to_hub'),
+                    callback_data: $backCallback,
+                ),
+            );
+        }
+
+        InlineMenuHelper::sendInteractiveMenu(
+            $bot,
+            $deps->interactiveMenus,
+            (int) ($user['telegram_id'] ?? 0),
+            $deps->texts->get('intro.all_complete_banner'),
+            $keyboard,
+        );
+    }
+
+    /**
      * @param array<string, mixed> $viewer
      * @param array<string, mixed> $subject
      */
@@ -109,15 +136,10 @@ final class IntroDayHandler
         ProfileIntroDeps $deps,
         array $viewer,
         array $subject,
-        bool $showAllCompleteBanner,
         ?string $backCallback = null,
         ?string $backLabel = null,
     ): void {
         $chatId = (int) ($viewer['telegram_id'] ?? $bot->chatId() ?? 0);
-        $prefix = null;
-        if ($showAllCompleteBanner) {
-            $prefix = TelegramHtml::escape($deps->texts->get('intro.all_complete_banner'));
-        }
 
         $keyboard = InlineKeyboardMarkup::make()->addRow(
             InlineKeyboardButton::make($deps->texts->get('intro.button_more'), callback_data: 'int:more'),
@@ -138,7 +160,7 @@ final class IntroDayHandler
             $viewer,
             $deps->access->canViewParticipantLists($viewer),
             $keyboard,
-            $prefix,
+            null,
             $deps->texts->get('intro.card_keyboard_anchor'),
         );
     }

@@ -10,6 +10,7 @@ use App\Database\Migrator;
 use App\Domain\UserRole;
 use App\Domain\UserStatus;
 use App\Domain\VoicePart;
+use App\Handlers\IntroDayHandler;
 use App\Handlers\ProfileExtendedHandler;
 use App\Handlers\ProfileIntroDeps;
 use App\Repositories\JobDeliveryRepository;
@@ -33,6 +34,7 @@ use App\Telegram\InteractiveMenuService;
 use App\Text\TextRepository;
 use PHPUnit\Framework\TestCase;
 use SergiX44\Nutgram\Nutgram;
+use SergiX44\Nutgram\Testing\FakeNutgram;
 
 final class MemberIntroTest extends TestCase
 {
@@ -217,9 +219,99 @@ final class MemberIntroTest extends TestCase
         self::assertNotSame($firstId, $secondId);
 
         $third = $intro->pickNext($viewerId);
-        self::assertSame('ok', $third['status']);
-        self::assertTrue($third['show_all_complete_banner'] ?? false);
-        self::assertNotSame($secondId, (int) $third['subject']['id']);
+        self::assertSame('all_complete', $third['status']);
+        self::assertArrayNotHasKey('subject', $third);
+
+        $fourth = $intro->pickNext($viewerId);
+        self::assertSame('ok', $fourth['status']);
+        self::assertArrayHasKey('subject', $fourth);
+        self::assertNotSame($secondId, (int) $fourth['subject']['id']);
+    }
+
+    public function testIntroAllCompleteThenRandomAfterNewProfile(): void
+    {
+        $pdo = Connection::make($this->testConfig());
+        (new Migrator($pdo, 'sqlite'))->migrate();
+        $users = new UserRepository($pdo);
+        $seen = new UserIntroSeenRepository($pdo);
+        $state = new UserIntroViewerStateRepository($pdo);
+
+        $viewerId = $users->create(10_010, 'Я', 'soprano_1', UserRole::MEMBER, UserStatus::ACTIVE);
+        $aId = $users->create(10_011, 'А', 'tenor', UserRole::MEMBER, UserStatus::ACTIVE);
+        $bId = $users->create(10_012, 'Б', 'bass', UserRole::MEMBER, UserStatus::ACTIVE);
+        $users->updateRealName($aId, 'Анна', 'А');
+        $users->updateRealName($bId, 'Борис', 'Б');
+
+        $intro = new IntroDayService($users, $seen, $state, static fn (int $max): int => 0);
+        self::assertSame('ok', $intro->pickNext($viewerId)['status']);
+        self::assertSame('ok', $intro->pickNext($viewerId)['status']);
+        self::assertSame('all_complete', $intro->pickNext($viewerId)['status']);
+        self::assertSame('ok', $intro->pickNext($viewerId)['status']);
+
+        $newId = $users->create(10_013, 'Н', 'alto_1', UserRole::MEMBER, UserStatus::ACTIVE);
+        $users->updateRealName($newId, 'Новый', null);
+        $pickNew = $intro->pickNext($viewerId);
+        self::assertSame('ok', $pickNew['status']);
+        self::assertSame($newId, (int) ($pickNew['subject']['id'] ?? 0));
+
+        self::assertSame('all_complete', $intro->pickNext($viewerId)['status']);
+    }
+
+    public function testIntroDeliverAllCompleteShowsBannerAndButtons(): void
+    {
+        $deps = $this->makeDeps();
+        $texts = $deps->texts;
+        $tg = 55_001;
+        $viewerId = $deps->users->create($tg, 'Я', 'tenor', UserRole::MEMBER, UserStatus::ACTIVE);
+        $aId = $deps->users->create(55_002, 'А', 'bass', UserRole::MEMBER, UserStatus::ACTIVE);
+        $bId = $deps->users->create(55_003, 'Б', 'alto_1', UserRole::MEMBER, UserStatus::ACTIVE);
+        $deps->users->updateRealName($aId, 'Анна', null);
+        $deps->users->updateRealName($bId, 'Борис', null);
+        $deps->introDay->pickNext($viewerId);
+        $deps->introDay->pickNext($viewerId);
+
+        $viewer = $deps->users->findByTelegramId($tg);
+        self::assertNotNull($viewer);
+
+        $bot = Nutgram::fake();
+        IntroDayHandler::deliver($bot, $deps, $viewer, 'chr:h', $texts->get('choir.back_to_hub'));
+
+        $last = $this->lastOutgoingTextMessage($bot);
+        self::assertNotNull($last);
+        self::assertSame($texts->get('intro.all_complete_banner'), $last['text'] ?? '');
+        $callbacks = $this->inlineCallbackData($last['reply_markup'] ?? null);
+        self::assertContains('int:more', $callbacks);
+        self::assertContains('chr:h', $callbacks);
+    }
+
+    public function testIntroMoreAfterAllCompleteDeliversRandomCard(): void
+    {
+        $deps = $this->makeDeps();
+        $tg = 56_001;
+        $viewerId = $deps->users->create($tg, 'Я', 'tenor', UserRole::MEMBER, UserStatus::ACTIVE);
+        $aId = $deps->users->create(56_002, 'А', 'bass', UserRole::MEMBER, UserStatus::ACTIVE);
+        $bId = $deps->users->create(56_003, 'Б', 'alto_1', UserRole::MEMBER, UserStatus::ACTIVE);
+        $deps->users->updateRealName($aId, 'Анна', null);
+        $deps->users->updateRealName($bId, 'Борис', null);
+
+        $deps->introDay->pickNext($viewerId);
+        $deps->introDay->pickNext($viewerId);
+        self::assertSame('all_complete', $deps->introDay->pickNext($viewerId)['status']);
+
+        $viewer = $deps->users->findByTelegramId($tg);
+        self::assertNotNull($viewer);
+
+        $bot = Nutgram::fake();
+        IntroDayHandler::handleCallback($bot, $deps, 'int:more', $tg);
+
+        $last = $this->lastOutgoingTextMessage($bot);
+        self::assertNotNull($last);
+        $text = (string) ($last['text'] ?? '');
+        self::assertNotSame($deps->texts->get('intro.all_complete_banner'), $text);
+        self::assertTrue(
+            str_contains($text, 'Анна') || str_contains($text, 'Борис'),
+            'Expected intro profile card for a known candidate',
+        );
     }
 
     public function testIntroNewMemberIsUnseenFirst(): void
@@ -638,6 +730,69 @@ final class MemberIntroTest extends TestCase
             $summary,
             new JobDeliveryRepository($pdo),
         );
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function lastOutgoingTextMessage(Nutgram $bot): ?array
+    {
+        if (!$bot instanceof FakeNutgram) {
+            return null;
+        }
+
+        foreach (array_reverse($bot->getRequestHistory()) as $transaction) {
+            $request = $transaction['request'] ?? null;
+            if (!$request instanceof \Psr\Http\Message\RequestInterface) {
+                continue;
+            }
+            $path = (string) $request->getUri();
+            if (!str_contains($path, 'sendMessage')) {
+                continue;
+            }
+            $raw = (string) $request->getBody();
+            if ($raw === '') {
+                continue;
+            }
+            /** @var array<string, mixed>|null $decoded */
+            $decoded = json_decode($raw, true);
+            if (is_array($decoded)) {
+                return $decoded;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function inlineCallbackData(mixed $replyMarkup): array
+    {
+        if (!is_array($replyMarkup)) {
+            return [];
+        }
+        $rows = $replyMarkup['inline_keyboard'] ?? [];
+        if (!is_array($rows)) {
+            return [];
+        }
+        $out = [];
+        foreach ($rows as $row) {
+            if (!is_array($row)) {
+                continue;
+            }
+            foreach ($row as $button) {
+                if (!is_array($button)) {
+                    continue;
+                }
+                $cb = $button['callback_data'] ?? null;
+                if (is_string($cb) && $cb !== '') {
+                    $out[] = $cb;
+                }
+            }
+        }
+
+        return $out;
     }
 
     private function testConfig(): Config

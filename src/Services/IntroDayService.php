@@ -20,9 +20,8 @@ final class IntroDayService
 
     /**
      * @return array{
-     *   status: 'ok'|'empty'|'no_more',
-     *   subject?: array<string, mixed>,
-     *   show_all_complete_banner?: bool
+     *   status: 'ok'|'empty'|'no_more'|'all_complete',
+     *   subject?: array<string, mixed>
      * }
      */
     public function pickNext(int $viewerUserId): array
@@ -42,7 +41,6 @@ final class IntroDayService
         }
 
         $pickId = null;
-        $showBanner = false;
 
         if ($unseenIds !== []) {
             $pickId = $this->pickRandomId($unseenIds);
@@ -59,11 +57,12 @@ final class IntroDayService
             if ($pool === []) {
                 return ['status' => 'no_more'];
             }
-            $pickId = $this->pickRandomId($pool);
             if (!$state['all_complete_notice_shown']) {
-                $showBanner = true;
                 $this->viewerState->setAllCompleteNoticeShown($viewerUserId, true);
+
+                return ['status' => 'all_complete'];
             }
+            $pickId = $this->pickRandomId($pool);
         }
 
         if ($pickId === null) {
@@ -90,7 +89,6 @@ final class IntroDayService
         return [
             'status' => 'ok',
             'subject' => $subject,
-            'show_all_complete_banner' => $showBanner,
         ];
     }
 
