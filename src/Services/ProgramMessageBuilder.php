@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Repositories\ProgramFileRepository;
 use App\Repositories\ProgramRepository;
 use App\Telegram\TelegramHtml;
 use App\Text\TextRepository;
@@ -13,6 +14,7 @@ final class ProgramMessageBuilder
     public function __construct(
         private readonly TextRepository $texts,
         private readonly ProgramRepository $programs,
+        private readonly ProgramFileRepository $programFiles,
     ) {
     }
 
@@ -38,12 +40,20 @@ final class ProgramMessageBuilder
         $title = TelegramHtml::escape((string) ($program['title'] ?? ''));
         $date = TelegramHtml::escape($this->formatDateLine($program));
         $songsBlock = $this->numberedSongLines($programId);
-
-        return $this->texts->get('programs.member_card_body', [
+        $body = $this->texts->get('programs.member_card_body', [
             'title' => $title,
             'date' => $date,
             'songs' => $songsBlock,
         ]);
+
+        $notes = trim((string) ($program['notes'] ?? ''));
+        if ($notes !== '') {
+            $body .= "\n\n" . $this->texts->get('programs.member_notes_block', [
+                'notes' => TelegramHtml::escape($notes),
+            ]);
+        }
+
+        return $body;
     }
 
     /**
@@ -60,6 +70,20 @@ final class ProgramMessageBuilder
         ])];
 
         $lines[] = $this->numberedSongLines((int) $program['id']);
+
+        $notes = trim((string) ($program['notes'] ?? ''));
+        if ($notes !== '') {
+            $lines[] = $this->texts->get('programs.notify_notes_block', [
+                'notes' => TelegramHtml::escape($notes),
+            ]);
+        }
+
+        $fileCount = $this->programFiles->countForProgram((int) ($program['id'] ?? 0));
+        if ($fileCount > 0) {
+            $lines[] = $this->texts->get('programs.notify_files_hint', [
+                'count' => (string) $fileCount,
+            ]);
+        }
 
         return implode("\n", $lines);
     }

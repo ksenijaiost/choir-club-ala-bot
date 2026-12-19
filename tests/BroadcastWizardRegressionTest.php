@@ -250,13 +250,15 @@ final class BroadcastWizardRegressionTest extends TestCase
         $config = $this->testConfig();
         $programs = new \App\Repositories\ProgramRepository($pdo);
         $songs = new \App\Repositories\SongRepository($pdo);
-        $programMessages = new \App\Services\ProgramMessageBuilder($texts, $programs);
+        $programFiles = new \App\Repositories\ProgramFileRepository($pdo, $programs);
+        $programMessages = new \App\Services\ProgramMessageBuilder($texts, $programs, $programFiles);
 
         return new \App\Handlers\ProgramDeps(
             $config,
             $users,
             new UserFlowRepository($pdo),
             $programs,
+            $programFiles,
             $songs,
             $programMessages,
             new \App\Services\ProgramDeliveryService(

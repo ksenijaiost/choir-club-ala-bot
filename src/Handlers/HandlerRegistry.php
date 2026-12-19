@@ -258,7 +258,8 @@ final class HandlerRegistry
             $outbound,
         );
 
-        $programMessages = new ProgramMessageBuilder($texts, $programRepo);
+        $programFileRepo = new \App\Repositories\ProgramFileRepository($pdo, $programRepo);
+        $programMessages = new ProgramMessageBuilder($texts, $programRepo, $programFileRepo);
         $programNotifyDeliveries = new \App\Repositories\ProgramNotifyDeliveryRepository($pdo);
         $programDelivery = new ProgramDeliveryService(
             $config,
@@ -274,6 +275,7 @@ final class HandlerRegistry
             $users,
             $flows,
             $programRepo,
+            $programFileRepo,
             $songRepo,
             $programMessages,
             $programDelivery,
@@ -430,7 +432,7 @@ final class HandlerRegistry
         IntroDayHandler::register($bot, $profileIntro);
         ChoirSectionHandler::register($bot, $choirSection);
         ChoirInfoAdminHandler::register($bot, $choirSection);
-        ProfilePhotoMessageHandler::register($bot, $profileIntro);
+        ProfilePhotoMessageHandler::register($bot, $profileIntro, $programDeps);
         ParticipantListsCommandHandler::register($bot, $profileIntro, $access, $users);
         MemeDaySettingsAdminHandler::register($bot, $memeDeps, $access);
         AdminChatCommandHandler::register($bot, $texts, $access, $users, $songRepo, $materialRepo, $materials, $programRepo, $programDelivery);

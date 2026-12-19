@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests;
 
 use App\Tests\Support\AchievementServiceFactory;
+use App\Tests\Support\ProgramTestDepsFactory;
 use App\Config;
 use App\Database\Connection;
 use App\Database\Migrator;
@@ -368,7 +369,7 @@ final class ProgramMyRecordingsTest extends TestCase
         $materialsRepo = new MaterialRepository($pdo);
         $materialsDeps = MaterialsTestDeps::build($config, $pdo, $users, $flows, $songs, $materialsRepo, $texts, $interactive);
         $programsRepo = new ProgramRepository($pdo);
-        $programMessages = new ProgramMessageBuilder($texts, $programsRepo);
+        $programMessages = ProgramTestDepsFactory::messagesForPdo($texts, $programsRepo, $pdo);
         $delivery = new ProgramDeliveryService(
             $config,
             $users,
@@ -378,7 +379,8 @@ final class ProgramMyRecordingsTest extends TestCase
             new RecordingTelegramOutbound(),
             new \App\Repositories\ProgramNotifyDeliveryRepository($pdo),
         );
-        $programDeps = new ProgramDeps($config, $users, $flows, $programsRepo, $songs, $programMessages, $delivery, $texts, $interactive, AchievementServiceFactory::make($config, $pdo, $texts));
+        $programFiles = ProgramTestDepsFactory::fileRepository($pdo, $programsRepo);
+        $programDeps = new ProgramDeps($config, $users, $flows, $programsRepo, $programFiles, $songs, $programMessages, $delivery, $texts, $interactive, AchievementServiceFactory::make($config, $pdo, $texts));
 
         return [
             'texts' => $texts,

@@ -8,6 +8,8 @@ final class ProgramRepository
 {
     public const TITLE_MAX = 100;
 
+    public const NOTES_MAX = 2000;
+
     public function __construct(private readonly \PDO $pdo)
     {
     }
@@ -335,6 +337,27 @@ final class ProgramRepository
         $stmt->execute([$fromIso, $toIso]);
 
         return $stmt->fetchAll() ?: [];
+    }
+
+    public function updateNotes(int $id, ?string $notes): void
+    {
+        if ($notes !== null) {
+            $notes = mb_substr(trim($notes), 0, self::NOTES_MAX);
+            if ($notes === '') {
+                $notes = null;
+            }
+        }
+
+        $stmt = $this->pdo->prepare(
+            'UPDATE programs SET notes = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?'
+        );
+        $stmt->execute([$notes, $id]);
+        $this->markChanged($id);
+    }
+
+    public function markContentChanged(int $id): void
+    {
+        $this->markChanged($id);
     }
 
     public function markNotified(int $id): void

@@ -14,15 +14,16 @@ final class ProfilePhotoMessageHandler
 {
     private const MEDIA_FLOW_HINT_JOB = 'profile_photo_hint';
 
-    public static function register(Nutgram $bot, ProfileIntroDeps $deps): void
+    public static function register(Nutgram $bot, ProfileIntroDeps $deps, ?ProgramDeps $programDeps = null): void
     {
-        $bot->onMessage(static function (Nutgram $bot) use ($deps): void {
+        $bot->onMessage(static function (Nutgram $bot) use ($deps, $programDeps): void {
             $message = $bot->message();
             if ($message === null) {
                 return;
             }
 
-            if ($message->photo === null && $message->animation === null && $message->document === null) {
+            if ($message->photo === null && $message->animation === null && $message->document === null
+                && $message->audio === null && $message->voice === null) {
                 return;
             }
 
@@ -48,11 +49,23 @@ final class ProfilePhotoMessageHandler
                 return;
             }
 
+            if ($programDeps !== null
+                && ProgramAdminNotesFilesSupport::handleMediaMessage(
+                    $bot,
+                    $programDeps,
+                    $deps->access,
+                    $message,
+                    $telegramId,
+                    (int) $chat->id,
+                )) {
+                return;
+            }
+
             if (ProfileExtendedHandler::handlePhotoMessage($bot, $deps, $message, $telegramId)) {
                 return;
             }
 
-            if (self::isMediaExpectingFlow($deps, $telegramId)) {
+            if (self::isMediaExpectingFlow($deps, $telegramId, $programDeps)) {
                 return;
             }
 
@@ -60,7 +73,7 @@ final class ProfilePhotoMessageHandler
         });
     }
 
-    private static function isMediaExpectingFlow(ProfileIntroDeps $deps, int $telegramId): bool
+    private static function isMediaExpectingFlow(ProfileIntroDeps $deps, int $telegramId, ?ProgramDeps $programDeps): bool
     {
         $state = $deps->flows->get($telegramId);
         if ($state === null) {
@@ -68,6 +81,10 @@ final class ProfilePhotoMessageHandler
         }
 
         $flow = (string) ($state['flow'] ?? '');
+
+        if ($flow === ProgramAdminNotesFilesSupport::FLOW_ADD_FILE) {
+            return true;
+        }
 
         return in_array($flow, [
             ProfileExtendedHandler::FLOW_PHOTOS,
