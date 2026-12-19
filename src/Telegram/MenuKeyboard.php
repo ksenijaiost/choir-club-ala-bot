@@ -120,7 +120,7 @@ final class MenuKeyboard
             $texts->get('menu.daily_meme'),
         ];
 
-        $keyboard = ReplyKeyboardMarkup::make(resize_keyboard: true, is_persistent: true);
+        $keyboard = ReplyKeyboardMarkup::make(resize_keyboard: true, is_persistent: false);
         foreach ($rows as $row) {
             $buttons = array_map(
                 static fn (string $label): KeyboardButton => KeyboardButton::make($label),
