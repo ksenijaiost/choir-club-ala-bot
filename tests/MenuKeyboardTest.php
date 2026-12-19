@@ -12,7 +12,7 @@ use PHPUnit\Framework\TestCase;
 
 final class MenuKeyboardTest extends TestCase
 {
-    public function testReplyKeyboardIsPersistent(): void
+    public function testReplyKeyboardIsCollapsible(): void
     {
         $texts = TextRepository::fromFile(dirname(__DIR__) . '/texts/ru.json');
         $markup = MenuKeyboard::forUser($texts, [
@@ -20,6 +20,7 @@ final class MenuKeyboardTest extends TestCase
             'status' => UserStatus::ACTIVE,
         ]);
 
-        self::assertTrue($markup->is_persistent ?? false);
+        self::assertFalse($markup->is_persistent ?? true);
+        self::assertNotTrue($markup->one_time_keyboard ?? false);
     }
 }

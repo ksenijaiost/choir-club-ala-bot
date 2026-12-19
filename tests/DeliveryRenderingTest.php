@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests;
 
 use App\Tests\Support\AchievementServiceFactory;
+use App\Tests\Support\ProgramTestDepsFactory;
 use App\Config;
 use App\Database\Connection;
 use App\Database\Migrator;
@@ -66,7 +67,7 @@ final class DeliveryRenderingTest extends TestCase
         $programId = $programs->create('Prog <>&', $adminId, null);
         $programs->toggleSong($programId, $songId);
 
-        $builder = new ProgramMessageBuilder($texts, $programs);
+        $builder = ProgramTestDepsFactory::messagesForPdo($texts, $programs, $pdo);
         $body = $builder->notifyBody($programs->find($programId) ?? [], false);
 
         self::assertStringContainsString('<b>', $body);
@@ -118,7 +119,7 @@ final class DeliveryRenderingTest extends TestCase
         $this->hearAdminChatCallback($bot, self::CONDUCTOR_TG, 'prg:st:' . $programId, 99);
 
         $flows = new UserFlowRepository($pdo);
-        $programMessages = new ProgramMessageBuilder($texts, $programs);
+        $programMessages = ProgramTestDepsFactory::messagesForPdo($texts, $programs, $pdo);
         $delivery = new ProgramDeliveryService(
             $config,
             $users,
@@ -128,11 +129,13 @@ final class DeliveryRenderingTest extends TestCase
             new ThrowingRecordingTelegramOutbound(self::BLOCKED_TG),
             new ProgramNotifyDeliveryRepository($pdo),
         );
+        $programFiles = ProgramTestDepsFactory::fileRepository($pdo, $programs);
         $deps = new \App\Handlers\ProgramDeps(
             $config,
             $users,
             $flows,
             $programs,
+            $programFiles,
             $songs,
             $programMessages,
             $delivery,

@@ -32,6 +32,7 @@ final class ProgramCallbackHandler
             || str_starts_with($data, 'prg:in:')
             || str_starts_with($data, 'prg:nd:')
             || str_starts_with($data, 'prg:pk:')
+            || preg_match('/^prg:fl:\d+$/', $data) === 1
         ) {
             return ProgramMemberHandler::handleCallback(
                 $bot,

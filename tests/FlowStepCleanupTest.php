@@ -232,7 +232,8 @@ final class FlowStepCleanupTest extends TestCase
         $users = new UserRepository($pdo);
         $programRepo = new \App\Repositories\ProgramRepository($pdo);
         $songRepo = new \App\Repositories\SongRepository($pdo);
-        $programMessages = new \App\Services\ProgramMessageBuilder($texts, $programRepo);
+        $programFiles = new \App\Repositories\ProgramFileRepository($pdo, $programRepo);
+        $programMessages = new \App\Services\ProgramMessageBuilder($texts, $programRepo, $programFiles);
         $programDelivery = new \App\Services\ProgramDeliveryService(
             $this->testConfig(),
             $users,
@@ -249,6 +250,7 @@ final class FlowStepCleanupTest extends TestCase
             $users,
             $flows,
             $programRepo,
+            $programFiles,
             $songRepo,
             $programMessages,
             $programDelivery,

@@ -9,6 +9,7 @@ use App\Services\VoicePartRules;
 use App\Support\SqlPagination;
 use App\Telegram\CallbackUi;
 use App\Telegram\InlineMenuHelper;
+use App\Services\ProgramFileDeliveryService;
 use App\Telegram\SafeTelegram;
 use App\Telegram\TelegramHtml;
 use SergiX44\Nutgram\Nutgram;
@@ -163,6 +164,19 @@ final class ProgramMemberHandler
         if (preg_match('/^prg:in:(\d+)$/', $data, $m) === 1) {
             SafeTelegram::answerCallbackQuery($bot);
             self::editProgramCard($bot, $programs, (int) $m[1], $telegramId);
+
+            return true;
+        }
+
+        if (preg_match('/^prg:fl:(\d+)$/', $data, $m) === 1) {
+            SafeTelegram::answerCallbackQuery($bot);
+            CallbackUi::clearKeyboard($bot);
+            ProgramFileDeliveryService::sendProgramFiles(
+                $bot,
+                $programs,
+                (int) $m[1],
+                $telegramId,
+            );
 
             return true;
         }
@@ -431,6 +445,8 @@ final class ProgramMemberHandler
             return;
         }
 
+        $fileCount = $programs->programFiles->countForProgram($programId);
+
         $keyboard = InlineKeyboardMarkup::make()
             ->addRow(
                 InlineKeyboardButton::make(
@@ -450,6 +466,15 @@ final class ProgramMemberHandler
                     callback_data: 'prg:pk:' . $programId,
                 ),
             );
+
+        if ($fileCount > 0) {
+            $keyboard = $keyboard->addRow(
+                InlineKeyboardButton::make(
+                    $programs->texts->get('programs.member_card_button_files', ['count' => (string) $fileCount]),
+                    callback_data: 'prg:fl:' . $programId,
+                ),
+            );
+        }
 
         $keyboard = InlineMenuHelper::appendFooter($keyboard, $programs->texts, 'prg:ls:0');
 

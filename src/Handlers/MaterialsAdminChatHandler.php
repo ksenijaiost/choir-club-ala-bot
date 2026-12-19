@@ -78,6 +78,18 @@ final class MaterialsAdminChatHandler
                 return;
             }
 
+            if ($programDeps !== null && $access->canManageBroadcasts($user)
+                && ProgramAdminNotesFilesSupport::handleMediaMessage(
+                    $bot,
+                    $programDeps,
+                    $access,
+                    $message,
+                    $telegramId,
+                    (int) $chat->id,
+                )) {
+                return;
+            }
+
             if (!$access->canUploadMaterials($user)) {
                 return;
             }

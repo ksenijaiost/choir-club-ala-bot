@@ -259,7 +259,7 @@ final class ProgramAdminHandler
             return true;
         }
 
-        return false;
+        return ProgramAdminNotesFilesSupport::handleCallback($bot, $deps, $access, $actor, $data, $actorTg);
     }
 
     public static function handleFlowMessage(
@@ -279,6 +279,12 @@ final class ProgramAdminHandler
         $ctx = is_array($state['context'] ?? null) ? $state['context'] : [];
         if (!GroupFlowSession::matchesChat($ctx, $chatId)) {
             return false;
+        }
+
+        if ($flow === ProgramAdminNotesFilesSupport::FLOW_SET_NOTES
+            || $flow === ProgramAdminNotesFilesSupport::FLOW_ADD_FILE
+        ) {
+            return ProgramAdminNotesFilesSupport::handleFlowMessage($bot, $deps, $access, $telegramId, $text, $chatId);
         }
 
         $trimmed = trim($text);
@@ -585,6 +591,24 @@ final class ProgramAdminHandler
         return ['text' => $text, 'keyboard' => $keyboard];
     }
 
+    public static function editDetailPublic(Nutgram $bot, ProgramDeps $deps, int $programId, int $actorTg): void
+    {
+        self::editDetail($bot, $deps, $programId, $actorTg);
+    }
+
+    /**
+     * @param array<string, mixed> $ctx
+     */
+    public static function bindFlowContextFromCallback(
+        Nutgram $bot,
+        ProgramDeps $deps,
+        AccessControl $access,
+        array &$ctx,
+        int $actorTg,
+    ): void {
+        self::bindGroupFromBot($bot, $access, $ctx, $actorTg);
+    }
+
     private static function editDetail(Nutgram $bot, ProgramDeps $deps, int $programId, int $actorTg): void
     {
         $program = $deps->programs->find($programId);
@@ -616,6 +640,8 @@ final class ProgramAdminHandler
             $lines[] = $deps->texts->get('programs.detail_no_songs');
         }
 
+        $lines = array_merge($lines, ProgramAdminNotesFilesSupport::detailExtraLines($deps, $program));
+
         $keyboard = InlineKeyboardMarkup::make();
         foreach ($songs as $idx => $song) {
             $songId = (int) $song['song_id'];
@@ -638,6 +664,7 @@ final class ProgramAdminHandler
             InlineKeyboardButton::make($deps->texts->get('programs.button_rename'), callback_data: 'prg:rn:' . $programId),
         ];
         $keyboard = $keyboard->addRow(...$actionRow);
+        $keyboard = $keyboard->addRow(...ProgramAdminNotesFilesSupport::detailActionButtons($deps, $programId));
         $keyboard = $keyboard->addRow(
             InlineKeyboardButton::make($deps->texts->get('programs.button_set_date'), callback_data: 'prg:dt:' . $programId),
             InlineKeyboardButton::make($deps->texts->get('programs.button_clear_date'), callback_data: 'prg:dc:' . $programId),

@@ -15,6 +15,7 @@ use App\Repositories\SongRepository;
 use App\Repositories\UserRepository;
 use App\Services\ProgramDeliveryService;
 use App\Services\ProgramMessageBuilder;
+use App\Tests\Support\ProgramTestDepsFactory;
 use App\Tests\Support\RecordingTelegramOutbound;
 use App\Text\TextRepository;
 use PHPUnit\Framework\TestCase;
@@ -46,7 +47,7 @@ final class ProgramDeliveryTest extends TestCase
             $config,
             $users,
             $programs,
-            new ProgramMessageBuilder($texts, $programs),
+            ProgramTestDepsFactory::messagesForPdo($texts, $programs, $pdo),
             $texts,
             $outbound,
             new ProgramNotifyDeliveryRepository($pdo),
