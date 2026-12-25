@@ -18,6 +18,11 @@ final class IntroDayService
     ) {
     }
 
+    public function allCompleteNoticeShown(int $viewerUserId): bool
+    {
+        return $this->viewerState->get($viewerUserId)['all_complete_notice_shown'];
+    }
+
     /**
      * @return array{
      *   status: 'ok'|'empty'|'no_more'|'all_complete',
