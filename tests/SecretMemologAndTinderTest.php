@@ -62,6 +62,102 @@ final class SecretMemologAndTinderTest extends TestCase
         self::assertStringContainsString('intro_all_viewed_at', $mysql);
     }
 
+    public function testMigration037DeletesFutureRehearsalsAndBackfillsIntro(): void
+    {
+        $sqlitePath = dirname(__DIR__) . '/migrations/sqlite/037_cleanup_future_rehearsals_and_intro_backfill.sql';
+        $mysqlPath = dirname(__DIR__) . '/migrations/mysql/037_cleanup_future_rehearsals_and_intro_backfill.sql';
+        self::assertFileExists($sqlitePath);
+        self::assertFileExists($mysqlPath);
+        $sqliteSql = (string) file_get_contents($sqlitePath);
+        $mysqlSql = (string) file_get_contents($mysqlPath);
+        self::assertStringContainsString("DELETE FROM rehearsals WHERE starts_at >= '2026-12-25 00:00:00';", $sqliteSql);
+        self::assertStringContainsString("DELETE FROM rehearsals WHERE starts_at >= '2026-12-25 00:00:00';", $mysqlSql);
+        self::assertStringContainsString('viewer_user_id', $sqliteSql);
+        self::assertStringContainsString('INNER JOIN user_intro_viewer_state s ON s.viewer_user_id = u.id', $mysqlSql);
+        self::assertStringContainsString('all_complete_notice_shown = 1', $mysqlSql);
+
+        $pdo = $this->pdo();
+        $users = new UserRepository($pdo);
+        $viewerId = $users->create(901, 'Зритель', 'tenor', UserRole::MEMBER, UserStatus::ACTIVE);
+        $pdo->prepare(
+            'INSERT INTO rehearsals (template_id, starts_at, ends_at, address, status) VALUES (NULL, ?, ?, ?, ?)',
+        )->execute(['2026-12-24 19:00:00', '2026-12-24 21:00:00', 'зал', 'scheduled']);
+        $pdo->prepare(
+            'INSERT INTO rehearsals (template_id, starts_at, ends_at, address, status) VALUES (NULL, ?, ?, ?, ?)',
+        )->execute(['2026-12-25 19:00:00', '2026-12-25 21:00:00', 'зал', 'scheduled']);
+        $pdo->prepare(
+            'INSERT INTO user_intro_viewer_state (viewer_user_id, all_complete_notice_shown) VALUES (?, 1)',
+        )->execute([$viewerId]);
+
+        foreach (Migrator::splitSql($sqliteSql) as $statement) {
+            $pdo->exec($statement);
+        }
+
+        $starts = $pdo->query('SELECT starts_at FROM rehearsals ORDER BY starts_at')->fetchAll(\PDO::FETCH_COLUMN);
+        self::assertSame(['2026-12-24 19:00:00'], $starts);
+        $fresh = $users->findById($viewerId);
+        self::assertNotNull($fresh);
+        self::assertNotEmpty($fresh['intro_all_viewed_at'] ?? null);
+    }
+
+    public function testTinderChiefAwardedOnLaterIntroOpenAfterNoticeAlreadyShown(): void
+    {
+        $config = $this->config();
+        $pdo = Connection::make($config);
+        (new Migrator($pdo, 'sqlite'))->migrate();
+        $texts = TextRepository::fromFile(dirname(__DIR__) . '/texts/ru.json');
+        $users = new UserRepository($pdo);
+        $flows = new UserFlowRepository($pdo);
+        $photos = new UserProfilePhotoRepository($pdo);
+        $seen = new UserIntroSeenRepository($pdo);
+        $viewerState = new UserIntroViewerStateRepository($pdo);
+        $tg = 80_301;
+        $viewerId = $users->create($tg, 'Я', 'tenor', UserRole::MEMBER, UserStatus::ACTIVE);
+        $otherId = $users->create($tg + 1, 'Другой', 'bass', UserRole::MEMBER, UserStatus::ACTIVE);
+        $otherTwoId = $users->create($tg + 2, 'Ещё', 'alto_1', UserRole::MEMBER, UserStatus::ACTIVE);
+        $users->updateRealName($otherId, 'Анна', 'А');
+        $users->updateRealName($otherTwoId, 'Борис', 'Б');
+
+        $achievements = AchievementServiceFactory::make($config, $pdo, $texts);
+        $deps = $this->profileDeps($config, $pdo, $texts, $users, $flows, $photos, $achievements);
+
+        $flows->set($tg, ProfileExtendedHandler::FLOW_REAL_NAME, []);
+        ProfileExtendedHandler::handleFlowMessage(Nutgram::fake(), $deps, $tg, 'Иван Петров');
+        $flows->set($tg, ProfileExtendedHandler::FLOW_BIRTHDAY, []);
+        ProfileExtendedHandler::handleFlowMessage(Nutgram::fake(), $deps, $tg, '15.03');
+        $flows->set($tg, ProfileExtendedHandler::FLOW_ABOUT, []);
+        ProfileExtendedHandler::handleFlowMessage(Nutgram::fake(), $deps, $tg, 'Люблю хор');
+        $flows->set($tg, ProfileExtendedHandler::FLOW_PHOTOS, []);
+        $photo = new PhotoSize();
+        $photo->file_id = 'ph1';
+        $photo->file_unique_id = 'phu1';
+        $message = new Message();
+        $message->photo = [$photo];
+        ProfileExtendedHandler::handlePhotoMessage(Nutgram::fake(), $deps, $message, $tg);
+
+        $seen->markSeen($viewerId, $otherId);
+        $seen->markSeen($viewerId, $otherTwoId);
+        $viewerState->setLastShown($viewerId, $otherTwoId);
+        $viewerState->setAllCompleteNoticeShown($viewerId, true);
+        $pdo->prepare('UPDATE users SET intro_all_viewed_at = NULL WHERE id = ?')->execute([$viewerId]);
+
+        $awards = new UserAchievementRepository($pdo);
+        self::assertFalse($awards->hasAward($viewerId, SecretAchievements::TINDER_CHIEF));
+
+        $viewer = $users->findByTelegramId($tg);
+        self::assertNotNull($viewer);
+        IntroDayHandler::deliver(Nutgram::fake(), $deps, $viewer);
+        self::assertTrue($awards->hasAward($viewerId, SecretAchievements::TINDER_CHIEF));
+        $fresh = $users->findById($viewerId);
+        self::assertNotNull($fresh);
+        self::assertNotEmpty($fresh['intro_all_viewed_at'] ?? null);
+
+        IntroDayHandler::deliver(Nutgram::fake(), $deps, $fresh);
+        $count = $pdo->prepare('SELECT COUNT(*) FROM user_achievements WHERE user_id = ? AND code = ?');
+        $count->execute([$viewerId, SecretAchievements::TINDER_CHIEF]);
+        self::assertSame(1, (int) $count->fetchColumn());
+    }
+
     public function testMemologSevenDayStreakAndSkipResets(): void
     {
         $pdo = $this->pdo();

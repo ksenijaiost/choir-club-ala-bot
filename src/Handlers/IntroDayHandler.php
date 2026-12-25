@@ -77,6 +77,28 @@ final class IntroDayHandler
         }
 
         self::sendIntroCard($bot, $deps, $user, $pick['subject'], $backCallback, $backLabel);
+        self::maybeAwardAfterAllViewed($deps, $user);
+    }
+
+    /**
+     * @param array<string, mixed> $user
+     */
+    private static function maybeAwardAfterAllViewed(ProfileIntroDeps $deps, array $user): void
+    {
+        $viewerId = (int) ($user['id'] ?? 0);
+        if ($viewerId <= 0) {
+            return;
+        }
+
+        $fresh = $deps->users->findById($viewerId) ?? $user;
+        $viewedAt = trim((string) ($fresh['intro_all_viewed_at'] ?? ''));
+        if (!$deps->introDay->allCompleteNoticeShown($viewerId) && $viewedAt === '') {
+            return;
+        }
+
+        $deps->users->markIntroAllViewed($viewerId);
+        $fresh = $deps->users->findById($viewerId) ?? $fresh;
+        $deps->achievements?->onIntroOrProfileUpdated($fresh);
     }
 
     public static function handleCallback(Nutgram $bot, ProfileIntroDeps $deps, string $data, int $actorTelegramId): bool
