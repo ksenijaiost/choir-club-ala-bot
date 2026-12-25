@@ -237,6 +237,14 @@ final class MaterialsFlowHandler
             $keyboard = $keyboard->addRow(...$row);
         }
 
+        $tuttiMark = VoicePart::isTuttiParts($selected) ? '✅ ' : '';
+        $keyboard = $keyboard->addRow(
+            InlineKeyboardButton::make(
+                $tuttiMark . $deps->texts->get('admin_chat.recording_tutti'),
+                callback_data: 'mat:up:pt:all',
+            ),
+        );
+
         $doneLabel = $deps->texts->get('buttons.parts_done');
         if ($selected === []) {
             $doneLabel .= ' ⚠';
@@ -259,6 +267,11 @@ final class MaterialsFlowHandler
             $songId = (int) ($state['context']['song_id'] ?? 0);
         }
         if ($songId > 0) {
+            $song = $deps->songs->findById($songId);
+            $title = trim((string) ($song['title'] ?? ''));
+            if ($title !== '') {
+                $text = $title . "\n\n" . $text;
+            }
             $hint = (new SongRecordingAvailability($deps->materials, $deps->texts))->formatUploadHint($songId);
             $text .= "\n\n" . $hint;
         }

@@ -207,23 +207,26 @@ final class ProgramAdminNotesFilesSupport
 
         if ($deps->programFiles->countForProgram($programId) >= ProgramFileRepository::MAX_FILES) {
             $deps->flows->clear($telegramId);
-            SafeTelegram::sendMessage(
+            $sent = SafeTelegram::sendMessage(
                 $bot,
                 $deps->texts->get('programs.file_added_limit'),
                 $targetChatId,
                 $keyboard,
             );
+            self::activateDoneMenu($bot, $deps, $telegramId, $targetChatId, $ctx, $sent);
             self::editFilesList($bot, $deps, $programId, $telegramId);
 
             return true;
         }
 
-        SafeTelegram::sendMessage(
+        $sent = SafeTelegram::sendMessage(
             $bot,
             $deps->texts->get('programs.file_added_more'),
             $targetChatId,
             $keyboard,
         );
+        self::activateDoneMenu($bot, $deps, $telegramId, $targetChatId, $ctx, $sent);
+        $deps->flows->set($telegramId, self::FLOW_ADD_FILE, $ctx);
 
         return true;
     }
@@ -404,10 +407,43 @@ final class ProgramAdminNotesFilesSupport
         $text = $deps->texts->get('programs.prompt_add_file');
         $chatId = GroupFlowSession::targetChatId($ctx, $bot, $actorTg);
         if (GroupFlowSession::isGroupContext($ctx)) {
-            InlineMenuHelper::sendInteractiveMenu($bot, $deps->interactiveMenus, $actorTg, $text, $keyboard, $chatId);
+            $message = InlineMenuHelper::sendInteractiveMenu($bot, $deps->interactiveMenus, $actorTg, $text, $keyboard, $chatId);
         } else {
-            InlineMenuHelper::sendInteractiveMenu($bot, $deps->interactiveMenus, $actorTg, $text, $keyboard);
+            $message = InlineMenuHelper::sendInteractiveMenu($bot, $deps->interactiveMenus, $actorTg, $text, $keyboard);
         }
+        self::activateDoneMenu($bot, $deps, $actorTg, $chatId, $ctx, $message);
+        $deps->flows->set($actorTg, self::FLOW_ADD_FILE, $ctx);
+    }
+
+    /**
+     * @param array<string, mixed> $ctx
+     */
+    private static function activateDoneMenu(
+        Nutgram $bot,
+        ProgramDeps $deps,
+        int $actorTg,
+        int $chatId,
+        array &$ctx,
+        ?Message $message,
+    ): void {
+        $previousId = (int) ($ctx['files_done_message_id'] ?? 0);
+        $previousChat = (int) ($ctx['files_done_chat_id'] ?? $chatId);
+        if ($previousId > 0 && ($message === null || $previousId !== (int) $message->message_id)) {
+            SafeTelegram::editMessageReplyMarkup(
+                $bot,
+                $previousChat,
+                $previousId,
+                InlineKeyboardMarkup::make(),
+            );
+        }
+
+        if ($message === null) {
+            return;
+        }
+
+        $deps->interactiveMenus->recordOpen($actorTg, $chatId, (int) $message->message_id);
+        $ctx['files_done_message_id'] = (int) $message->message_id;
+        $ctx['files_done_chat_id'] = $chatId;
     }
 
     /**

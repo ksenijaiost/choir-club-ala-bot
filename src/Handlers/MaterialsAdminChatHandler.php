@@ -23,8 +23,9 @@ final class MaterialsAdminChatHandler
         ?ProgramDeps $programDeps = null,
         ?BroadcastDeps $broadcastDeps = null,
         ?MemeDeps $memeDeps = null,
+        ?ScheduleDeps $scheduleDeps = null,
     ): void {
-        $bot->onMessage(function (Nutgram $bot) use ($access, $deps, $programDeps, $broadcastDeps, $memeDeps): void {
+        $bot->onMessage(function (Nutgram $bot) use ($access, $deps, $programDeps, $broadcastDeps, $memeDeps, $scheduleDeps): void {
             $chat = $bot->chat();
             if ($chat === null || !$access->isAdminChatId($chat->id) || $access->isMemesChatId((int) $chat->id)) {
                 return;
@@ -134,6 +135,26 @@ final class MaterialsAdminChatHandler
                     $text,
                     (int) $chat->id,
                     $htmlBody,
+                )) {
+                    return;
+                }
+
+                if ($scheduleDeps !== null && $access->hasAdminStaffMenu($user) && ScheduleAdminHandler::handleFlowMessage(
+                    $bot,
+                    $scheduleDeps->texts,
+                    $scheduleDeps->config,
+                    $scheduleDeps->rehearsals,
+                    $scheduleDeps->templates,
+                    $scheduleDeps->flows,
+                    $scheduleDeps->generator,
+                    $scheduleDeps->broadcast,
+                    $scheduleDeps->settings,
+                    $telegramId,
+                    $text,
+                    (int) $chat->id,
+                    $access,
+                    $scheduleDeps->users,
+                    $scheduleDeps->interactiveMenus,
                 )) {
                     return;
                 }

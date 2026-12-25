@@ -11,6 +11,9 @@ use App\Repositories\DayBeforeReminderDeliveryRepository;
 use App\Repositories\PaymentRecordRepository;
 use App\Repositories\ProgramRepository;
 use App\Repositories\UserAchievementRepository;
+use App\Repositories\UserDailyMemeViewRepository;
+use App\Repositories\UserProfilePhotoRepository;
+use App\Repositories\UserRepository;
 use App\Services\AchievementService;
 use App\Text\TextRepository;
 
@@ -33,6 +36,9 @@ final class AchievementServiceFactory
             new ProgramRepository($pdo),
             new PaymentRecordRepository($pdo),
             new BotSettingsRepository($pdo),
+            new UserDailyMemeViewRepository($pdo),
+            new UserRepository($pdo),
+            new UserProfilePhotoRepository($pdo),
         );
     }
 }

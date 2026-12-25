@@ -39,4 +39,26 @@ final class ScheduleBroadcastService
 
         return $sent;
     }
+
+    public function notifyText(Nutgram $bot, string $text): int
+    {
+        $keyboard = InlineKeyboardMarkup::make()->addRow(
+            InlineKeyboardButton::make(
+                text: $this->texts->get('buttons.schedule'),
+                callback_data: 'sch:view',
+            ),
+        );
+
+        $sent = 0;
+        foreach ($this->users->listAllActiveTelegramIds() as $telegramId) {
+            $bot->sendMessage(
+                text: $text,
+                chat_id: $telegramId,
+                reply_markup: $keyboard,
+            );
+            $sent++;
+        }
+
+        return $sent;
+    }
 }

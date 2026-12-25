@@ -125,6 +125,10 @@ final class IntroDayHandler
             $deps->texts->get('intro.all_complete_banner'),
             $keyboard,
         );
+
+        $deps->users->markIntroAllViewed((int) ($user['id'] ?? 0));
+        $fresh = $deps->users->findById((int) ($user['id'] ?? 0)) ?? $user;
+        $deps->achievements?->onIntroOrProfileUpdated($fresh);
     }
 
     /**

@@ -22,7 +22,6 @@ final class ScheduleMemberHandler
     ): void {
         $tz = new \DateTimeZone($config->timezone);
         $now = Clock::now($config);
-        $generator->generate($now, $tz);
         $message = $presenter->buildUpcomingMessage($now, $tz);
         $bot->sendMessage($message);
     }

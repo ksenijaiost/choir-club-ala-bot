@@ -16,6 +16,7 @@ use App\Services\ProfileBirthdayFormatter;
 use App\Services\ProfileCardService;
 use App\Services\ProfileSummaryPresenter;
 use App\Services\UserRolePresenter;
+use App\Services\AchievementService;
 use App\Services\VoicePartMultiKeyboard;
 use App\Telegram\InteractiveMenuService;
 use App\Text\TextRepository;
@@ -38,6 +39,7 @@ final class ProfileIntroDeps
         public readonly UserRolePresenter $roles,
         public readonly ProfileSummaryPresenter $summary,
         public readonly JobDeliveryRepository $jobDeliveries,
+        public readonly ?AchievementService $achievements = null,
     ) {
     }
 }

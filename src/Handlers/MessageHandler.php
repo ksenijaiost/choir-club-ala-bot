@@ -291,6 +291,10 @@ final class MessageHandler
                     $schedule->settings,
                     $telegramId,
                     $text,
+                    $bot->chatId(),
+                    $access,
+                    $users,
+                    $schedule->interactiveMenus,
                 )) {
                     return;
                 }

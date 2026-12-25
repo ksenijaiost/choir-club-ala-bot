@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Clock;
 use App\Config;
 use App\Domain\MemeSituation;
 use App\Repositories\MemeRepository;
 use App\Repositories\UserDailyMemeRepository;
+use App\Repositories\UserDailyMemeViewRepository;
+use App\Repositories\UserRepository;
 use App\Telegram\MemeMediaOutbound;
 use App\Text\TextRepository;
 
@@ -20,6 +23,9 @@ final class DailyMemeService
         private readonly MemeMediaOutbound $media,
         private readonly TextRepository $texts,
         private readonly MemeDaySettingsService $memeDaySettings,
+        private readonly ?UserDailyMemeViewRepository $views = null,
+        private readonly ?AchievementService $achievements = null,
+        private readonly ?UserRepository $users = null,
     ) {
     }
 
@@ -59,7 +65,28 @@ final class DailyMemeService
             return 'error';
         }
 
+        $this->recordViewAndMaybeAward($userId);
+
         return 'sent';
+    }
+
+    private function recordViewAndMaybeAward(int $userId): void
+    {
+        if ($this->views === null) {
+            return;
+        }
+
+        $this->views->record($userId, $this->todayIso());
+        if ($this->achievements === null || $this->users === null) {
+            return;
+        }
+
+        $user = $this->users->findById($userId);
+        if ($user === null) {
+            return;
+        }
+
+        $this->achievements->onDailyMemeViewed($user, $this->config);
     }
 
     public function disabledReplyText(): string
@@ -82,8 +109,6 @@ final class DailyMemeService
 
     private function todayIso(): string
     {
-        $tz = new \DateTimeZone($this->config->timezone);
-
-        return (new \DateTimeImmutable('now', $tz))->format('Y-m-d');
+        return Clock::now($this->config)->format('Y-m-d');
     }
 }
