@@ -267,6 +267,9 @@ final class ProfileExtendedHandler
             ]),
         );
 
+        $fresh = $deps->users->findById($userId) ?? $user;
+        $deps->achievements?->onIntroOrProfileUpdated($fresh);
+
         return true;
     }
 
@@ -453,6 +456,7 @@ final class ProfileExtendedHandler
         $deps->users->updateRealName((int) $user['id'], $first, $last !== '' ? $last : null);
         $deps->flows->clear($telegramId);
         $fresh = $deps->users->findById((int) $user['id']) ?? $user;
+        $deps->achievements?->onIntroOrProfileUpdated($fresh);
         MenuReplyHelper::sendWithMenu($bot, $deps->texts, $fresh, $deps->texts->get('profile.real_name_saved'));
         ProfileHandler::openProfileFromDeps($bot, $deps, $fresh);
 
@@ -484,6 +488,7 @@ final class ProfileExtendedHandler
         );
         $deps->flows->clear($telegramId);
         $fresh = $deps->users->findById((int) $user['id']) ?? $user;
+        $deps->achievements?->onIntroOrProfileUpdated($fresh);
         MenuReplyHelper::sendWithMenu($bot, $deps->texts, $fresh, $deps->texts->get('profile.birthday_saved'));
         ProfileHandler::openProfileFromDeps($bot, $deps, $fresh);
 
@@ -552,6 +557,7 @@ final class ProfileExtendedHandler
         $deps->users->updateAboutText((int) $user['id'], $stored);
         $deps->flows->clear($telegramId);
         $fresh = $deps->users->findById((int) $user['id']) ?? $user;
+        $deps->achievements?->onIntroOrProfileUpdated($fresh);
         MenuReplyHelper::sendWithMenu($bot, $deps->texts, $fresh, $deps->texts->get('profile.about_saved'));
         ProfileHandler::openProfileFromDeps($bot, $deps, $fresh);
 

@@ -42,14 +42,14 @@ final class BotCommandsRegistrationTest extends TestCase
         self::assertSame([null, 'ru'], $this->languageCodesFromSetMyCommands($bot));
 
         $commandsJson = $this->firstSetMyCommandsPayload($bot)['commands'] ?? '[]';
-        foreach (['notes', 'songs', 'members', 'edit', 'programs_edit', 'rsvp', 'broadcast', 'polls', 'stats', 'lists', 'choirinfo'] as $name) {
+        foreach (['notes', 'songs', 'members', 'edit', 'programs_edit', 'rsvp', 'broadcast', 'polls', 'stats', 'lists', 'choirinfo', 'schedule'] as $name) {
             self::assertStringContainsString('"command":"' . $name . '"', $commandsJson);
         }
         self::assertStringNotContainsString('"command":"translit"', $commandsJson);
 
         $decoded = json_decode($commandsJson, true);
         self::assertIsArray($decoded);
-        self::assertCount(11, $decoded);
+        self::assertCount(12, $decoded);
     }
 
     /**

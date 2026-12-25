@@ -481,6 +481,15 @@ final class UserRepository
         $stmt->execute([$html, $userId]);
     }
 
+    public function markIntroAllViewed(int $userId): void
+    {
+        $stmt = $this->pdo->prepare(
+            'UPDATE users SET intro_all_viewed_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
+             WHERE id = ? AND intro_all_viewed_at IS NULL',
+        );
+        $stmt->execute([$userId]);
+    }
+
     public function hasRealFirstName(array $user): bool
     {
         return trim((string) ($user['real_first_name'] ?? '')) !== '';

@@ -11,6 +11,8 @@ final class SecretAchievements
     public const FAST_LEARNER = 'fast_learner';
     public const PUNCTUAL_PAYER = 'punctual_payer';
     public const WORD_KEEPER = 'word_keeper';
+    public const MEMOLOG = 'memolog';
+    public const TINDER_CHIEF = 'tinder_chief';
 
     /**
      * @return list<string>
@@ -23,6 +25,8 @@ final class SecretAchievements
             self::FAST_LEARNER,
             self::PUNCTUAL_PAYER,
             self::WORD_KEEPER,
+            self::MEMOLOG,
+            self::TINDER_CHIEF,
         ];
     }
 

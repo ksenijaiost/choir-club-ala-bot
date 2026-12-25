@@ -154,15 +154,6 @@ final class HandlerRegistry
         $memeMedia = new NutgramMemeMediaOutbound($bot);
         $memes = new MemeService($memeRepo, $memeMedia, $outbound);
         $memeDaySettings = new \App\Services\MemeDaySettingsService($settings, $texts);
-        $dailyMeme = new \App\Services\DailyMemeService(
-            $config,
-            $memeRepo,
-            new \App\Repositories\UserDailyMemeRepository($pdo),
-            $memeMedia,
-            $texts,
-            $memeDaySettings,
-        );
-        $memeDeps = new MemeDeps($config, $users, $flows, $memeRepo, $texts, $interactiveMenus, $memes, $dailyMeme, $memeDaySettings);
         $recipients = new NotificationRecipientResolver($config, $users);
         $recalculator = new ConsecutiveUnexcusedRecalculator($marks, $users);
         $discipline = new AttendanceDiscipline($users, $texts, $recipients, $outbound, $blockService, $memes);
@@ -179,7 +170,22 @@ final class HandlerRegistry
             $programRepo,
             $payments,
             $settings,
+            new \App\Repositories\UserDailyMemeViewRepository($pdo),
+            $users,
+            $profilePhotos = new UserProfilePhotoRepository($pdo),
         );
+        $dailyMeme = new \App\Services\DailyMemeService(
+            $config,
+            $memeRepo,
+            new \App\Repositories\UserDailyMemeRepository($pdo),
+            $memeMedia,
+            $texts,
+            $memeDaySettings,
+            new \App\Repositories\UserDailyMemeViewRepository($pdo),
+            $achievements,
+            $users,
+        );
+        $memeDeps = new MemeDeps($config, $users, $flows, $memeRepo, $texts, $interactiveMenus, $memes, $dailyMeme, $memeDaySettings);
         $attendanceService = new AttendanceService($marks, $users, $discipline, $recalculator, $streak, $achievements);
         $conductorNotifier = new AttendanceConductorNotifier($recipients, $texts, $outbound);
         $paymentTexts = new PaymentTexts($texts);
@@ -344,7 +350,6 @@ final class HandlerRegistry
             $memes,
         );
 
-        $profilePhotos = new UserProfilePhotoRepository($pdo);
         $memberEvents = new MemberEventRepository($pdo);
         $memberExclusion = new MemberExclusionService(
             $users,
@@ -379,6 +384,7 @@ final class HandlerRegistry
             $rolePresenter,
             $profileSummary,
             $jobDeliveries,
+            $achievements,
         );
 
         $choirInfoRepo = new ChoirInfoRepository($pdo);
@@ -423,7 +429,7 @@ final class HandlerRegistry
             $botBlocked,
             $botBlockedPresenter,
         );
-        MaterialsAdminChatHandler::register($bot, $texts, $access, $materials, $programDeps, $broadcast, $memeDeps);
+        MaterialsAdminChatHandler::register($bot, $texts, $access, $materials, $programDeps, $broadcast, $memeDeps, $schedule);
         MemesChatHandler::register($bot, $memeDeps, $access, $users);
         MemeMessageHandler::register($bot, $memeDeps, $access);
         MemeCommandHandler::register($bot, $memeDeps, $access, $users);
@@ -473,6 +479,7 @@ final class HandlerRegistry
             $choirSection,
         );
         ProgramCommandHandler::register($bot, $programDeps, $access, $users);
+        ScheduleCommandHandler::register($bot, $schedule, $access, $users);
         MessageHandler::register($bot, $texts, $users, $access, $schedule, $attendance, $paymentDeps, $materials, $adminHistory, $adminChat, $broadcast, $programDeps, $errorReports, $memeDeps, $profileIntro, $choirSection, $botBlocked);
     }
 }

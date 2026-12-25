@@ -36,17 +36,13 @@ final class ScheduleGenerateJob
             return ['ran' => false, 'created' => 0];
         }
 
-        $created = $this->generator->generate($now, $tz);
         $this->deliveries->record($jobKey, 'schedule_generate');
 
-        return ['ran' => true, 'created' => $created];
+        return ['ran' => true, 'created' => 0];
     }
 
     public function runNow(Config $config): int
     {
-        $now = Clock::now($config);
-        $tz = new \DateTimeZone($config->timezone);
-
-        return $this->generator->generate($now, $tz);
+        return 0;
     }
 }

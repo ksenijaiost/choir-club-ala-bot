@@ -17,6 +17,8 @@ use App\Repositories\DayBeforeReminderDeliveryRepository;
 use App\Repositories\PaymentRecordRepository;
 use App\Repositories\ProgramRepository;
 use App\Repositories\UserAchievementRepository;
+use App\Repositories\UserDailyMemeViewRepository;
+use App\Repositories\UserProfilePhotoRepository;
 use App\Repositories\UserRepository;
 use App\Telegram\OutboundQuiet;
 use App\Telegram\TelegramOutbound;
@@ -33,6 +35,9 @@ final class AchievementService
         private readonly ProgramRepository $programs,
         private readonly PaymentRecordRepository $payments,
         private readonly BotSettingsRepository $settings,
+        private readonly ?UserDailyMemeViewRepository $memeViews = null,
+        private readonly ?UserRepository $users = null,
+        private readonly ?UserProfilePhotoRepository $profilePhotos = null,
     ) {
     }
 
@@ -191,6 +196,60 @@ final class AchievementService
     /**
      * @param array<string, mixed> $user
      */
+    public function onDailyMemeViewed(array $user, Config $config): void
+    {
+        if (!UserRole::participatesInAttendance((string) ($user['role'] ?? ''))) {
+            return;
+        }
+
+        if ($this->memeViews === null) {
+            return;
+        }
+
+        $today = Clock::now($config)->setTimezone(new \DateTimeZone($config->timezone))->format('Y-m-d');
+        $dates = $this->memeViews->listDatesForUser((int) $user['id']);
+        $set = array_fill_keys($dates, true);
+        if (!isset($set[$today])) {
+            return;
+        }
+
+        $streak = 0;
+        $cursor = new \DateTimeImmutable($today, new \DateTimeZone($config->timezone));
+        while (isset($set[$cursor->format('Y-m-d')])) {
+            $streak++;
+            $cursor = $cursor->modify('-1 day');
+        }
+
+        if ($streak >= 7) {
+            $this->awardIfNew($user, SecretAchievements::MEMOLOG);
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $user
+     */
+    public function onIntroOrProfileUpdated(array $user): void
+    {
+        if (!UserRole::participatesInAttendance((string) ($user['role'] ?? ''))) {
+            return;
+        }
+
+        $fresh = $this->users?->findById((int) $user['id']) ?? $user;
+        if (!$this->isProfileComplete($fresh)) {
+            return;
+        }
+
+        $viewedAt = $fresh['intro_all_viewed_at'] ?? null;
+        if ($viewedAt === null || trim((string) $viewedAt) === '') {
+            return;
+        }
+
+        $this->awardIfNew($fresh, SecretAchievements::TINDER_CHIEF);
+    }
+
+    /**
+     * @param array<string, mixed> $user
+     */
     public function formatProfileSection(array $user): string
     {
         $codes = $this->achievements->listCodesForUser((int) $user['id']);
@@ -236,6 +295,27 @@ final class AchievementService
         }
 
         return $streak;
+    }
+
+    /**
+     * @param array<string, mixed> $user
+     */
+    private function isProfileComplete(array $user): bool
+    {
+        $first = trim((string) ($user['real_first_name'] ?? ''));
+        $last = trim((string) ($user['real_last_name'] ?? ''));
+        $about = trim((string) ($user['about_text'] ?? ''));
+        $day = $user['birth_day'] ?? null;
+        $month = $user['birth_month'] ?? null;
+        if ($first === '' || $last === '' || $about === '' || $day === null || $day === '' || $month === null || $month === '') {
+            return false;
+        }
+
+        if ($this->profilePhotos === null) {
+            return false;
+        }
+
+        return $this->profilePhotos->countForUser((int) $user['id']) >= 1;
     }
 
     /**

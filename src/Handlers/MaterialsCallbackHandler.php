@@ -212,6 +212,36 @@ final class MaterialsCallbackHandler
             return true;
         }
 
+        if ($data === 'mat:up:pt:all') {
+            SafeTelegram::answerCallbackQuery($bot);
+
+            $telegramId = (int) $actor['telegram_id'];
+            $state = $deps->flows->get($telegramId);
+            if ($state === null || ($state['flow'] ?? '') !== 'material_upload') {
+                return true;
+            }
+
+            $ctx = $state['context'];
+            $selected = $deps->service->normalizeVoiceParts($ctx['selected_parts'] ?? []);
+            $selected = VoicePart::isTuttiParts($selected) ? [] : VoicePart::CODES;
+
+            $ctx['selected_parts'] = $selected;
+            $deps->flows->set($telegramId, 'material_upload', $ctx);
+
+            $target = MaterialsFlowHandler::resolvePartPickerTarget($bot, $ctx);
+            if ($target !== null) {
+                MaterialsFlowHandler::refreshRecordingPartPicker(
+                    $bot,
+                    $deps,
+                    $target['chat_id'],
+                    $target['message_id'],
+                    $selected,
+                );
+            }
+
+            return true;
+        }
+
         if (preg_match('/^mat:up:pt:t:([a-z0-9_]+)$/', $data, $m) === 1) {
             SafeTelegram::answerCallbackQuery($bot);
 

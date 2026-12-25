@@ -269,4 +269,105 @@ final class RehearsalRepository
 
         return (int) $stmt->fetchColumn();
     }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    public function listUpcomingInRange(string $fromLocal, string $toLocal, int $offset = 0, int $limit = 8): array
+    {
+        $limit = SqlPagination::clampLimit($limit);
+        $offset = SqlPagination::clampOffset($offset);
+        $stmt = $this->pdo->prepare(
+            'SELECT * FROM rehearsals
+             WHERE starts_at >= ? AND starts_at < ?
+             ORDER BY starts_at ASC
+             LIMIT ? OFFSET ?'
+        );
+        $stmt->bindValue(1, $fromLocal);
+        $stmt->bindValue(2, $toLocal);
+        $stmt->bindValue(3, $limit, \PDO::PARAM_INT);
+        $stmt->bindValue(4, $offset, \PDO::PARAM_INT);
+        $stmt->execute();
+
+        return $stmt->fetchAll() ?: [];
+    }
+
+    public function countUpcomingInRange(string $fromLocal, string $toLocal): int
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT COUNT(*) FROM rehearsals WHERE starts_at >= ? AND starts_at < ?'
+        );
+        $stmt->execute([$fromLocal, $toLocal]);
+
+        return (int) $stmt->fetchColumn();
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    public function listUpcomingScheduledInRange(string $fromLocal, string $toLocal): array
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT * FROM rehearsals
+             WHERE status = ? AND starts_at >= ? AND starts_at < ?
+             ORDER BY starts_at ASC'
+        );
+        $stmt->execute(['scheduled', $fromLocal, $toLocal]);
+
+        return $stmt->fetchAll() ?: [];
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    public function listStartingBetween(string $fromLocal, string $toExclusiveLocal): array
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT * FROM rehearsals
+             WHERE starts_at >= ? AND starts_at < ?
+             ORDER BY starts_at ASC'
+        );
+        $stmt->execute([$fromLocal, $toExclusiveLocal]);
+
+        return $stmt->fetchAll() ?: [];
+    }
+
+    public function existsAtStarts(string $startsAtLocal): bool
+    {
+        $stmt = $this->pdo->prepare('SELECT 1 FROM rehearsals WHERE starts_at = ? LIMIT 1');
+        $stmt->execute([$startsAtLocal]);
+
+        return (bool) $stmt->fetchColumn();
+    }
+
+    public function updateDetails(int $id, string $startsAt, string $endsAt, string $address, bool $clearTemplate): void
+    {
+        if ($clearTemplate) {
+            $stmt = $this->pdo->prepare(
+                'UPDATE rehearsals SET starts_at = ?, ends_at = ?, address = ?, template_id = NULL, updated_at = CURRENT_TIMESTAMP WHERE id = ?'
+            );
+            $stmt->execute([$startsAt, $endsAt, $address, $id]);
+
+            return;
+        }
+
+        $stmt = $this->pdo->prepare(
+            'UPDATE rehearsals SET starts_at = ?, ends_at = ?, address = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?'
+        );
+        $stmt->execute([$startsAt, $endsAt, $address, $id]);
+    }
+
+    public function runInTransaction(callable $fn): void
+    {
+        $this->pdo->beginTransaction();
+        try {
+            $fn();
+            $this->pdo->commit();
+        } catch (\Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
 }
